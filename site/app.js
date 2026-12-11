@@ -36,7 +36,7 @@ function lireCompagnon(){
  if(!demoCompagnonActif())return null;
  try{
   const value=JSON.parse(demoStorage().getItem(COMPAGNON_CHOICE)||'null');
-  const id=window.EkolePersonnages.catalogue.anciens_choix?.[value?.theme]||value?.theme;
+  const id=window.EkolePersonnages.choiceId(window.EkolePersonnages.catalogue.anciens_choix?.[value?.theme]||value?.theme);
   const theme=COMPAGNON_THEMES.find(t=>t.id===id);
   const valide=Number.isInteger(value?.annee)&&value.annee>=1&&value.annee<=6;
   return theme&&valide&&(['ekole.personnages/2','ekole.personnages/3','ekole.personnages/4'].includes(window.EkolePersonnages.catalogue.format)||theme.annees?.includes(value.annee))?{...theme,annee:value.annee}:null;
@@ -61,21 +61,25 @@ function choixCompagnon(root){
  const choisi=lireCompagnon(),grade=niveauPage();
  const section=add(root,'section','compagnon-choix');section.setAttribute('aria-label','Choix facultatif du compagnon-rôle');
  add(section,'h2','','Choisis ton compagnon-rôle (facultatif)');
- add(section,'p','compagnon-note','38 rôles, chacun avec une version garçon et fille. Ton choix est facultatif et gardé uniquement dans cet onglet.');
+ const freeCount=COMPAGNON_THEMES.filter(c=>c.mode_libre).length;
+ const explanation=freeCount===COMPAGNON_THEMES.length?`${freeCount} rôles illustrés. Ton compagnon conserve le même portrait pendant les leçons.`:freeCount?`${freeCount} rôles illustrés en mode libre, avec des représentations variées. D’autres compagnons peuvent être proposés.`:'Choisis parmi les compagnons proposés.';
+ add(section,'p','compagnon-note',explanation+' Ton choix est facultatif et gardé uniquement dans cet onglet.');
  const niveau=add(section,'label','compagnon-niveau-label','Année scolaire');
  const select=add(niveau,'select','compagnon-niveau');
  for(let i=1;i<=6;i++){const option=add(select,'option','',`${i}${i===1?'re':'e'} année`);option.value=String(i);option.selected=i===grade;}
  const recherche=add(section,'label','compagnon-recherche-label','Chercher un compagnon-rôle');
  const filtre=add(recherche,'input','compagnon-recherche');filtre.type='search';filtre.placeholder='Ex. photographe, sorcière…';
  const grid=add(section,'div','compagnon-options');
- filtre.addEventListener('input',()=>{const q=filtre.value.trim().toLocaleLowerCase('fr');
+ const normalizeRole=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('fr');
+ filtre.addEventListener('input',()=>{const q=normalizeRole(filtre.value.trim());
   for(const bouton of grid.children){bouton.hidden=!bouton.dataset.nom.includes(q);}
  });
  for(const theme of COMPAGNON_THEMES){
   const bouton=add(grid,'button','compagnon-option'+(choisi?.id===theme.id?' compagnon-selected':''));
-  bouton.type='button';bouton.dataset.nom=theme.nom.toLocaleLowerCase('fr');bouton.setAttribute('aria-pressed',choisi?.id===theme.id?'true':'false');
-  window.EkolePersonnages.companion(bouton,theme,grade);
-  add(bouton,'strong','',theme.nom);add(bouton,'span','compagnon-univers',theme.role_id?'Compagnon · rôle':'Compagnon');
+  bouton.type='button';bouton.dataset.nom=normalizeRole(theme.nom);bouton.setAttribute('aria-pressed',choisi?.id===theme.id?'true':'false');
+  if(theme.mode_libre)bouton.classList.add('compagnon-option-libre');
+  window.EkolePersonnages.companion(bouton,theme,grade,'neutre',Boolean(theme.mode_libre));
+  add(bouton,'strong','',theme.nom);if(!theme.mode_libre)add(bouton,'span','compagnon-univers',theme.role_id?'Compagnon · rôle':'Compagnon');
   bouton.addEventListener('click',()=>{enregistrerCompagnon(theme.id,Number(select.value));render();});
  }
  select.addEventListener('change',()=>{if(choisi){enregistrerCompagnon(choisi.id,Number(select.value));render();}});
@@ -246,8 +250,26 @@ function pickPastoralStyle(root){
  });
  add(section,'p','hint','Les cours conservent leur contenu. Seules les illustrations approuvées pour ce style sont affichées.');
 }
+let iconikVisualTheme = '';
+async function pickIconikTheme(root,cid){
+ iconikVisualTheme='';
+ let data;try{data=await fetchJson('/api/visuels-themes/'+encodeURIComponent(cid)+'.json');}catch(_){return;}
+ const themes=Array.isArray(data.themes)?data.themes:[];if(!themes.length)return;
+ let saved='';try{saved=sessionStorage.getItem('ekole-iconik-visuel')||'';}catch(_){}
+ const preferred=selectedUniverse()?.id;
+ iconikVisualTheme=themes.includes(saved)?saved:themes.includes(preferred)?preferred:themes[0];
+ const section=add(root,'section','pastorale-style-choice');
+ add(section,'h2','','Univers des illustrations');
+ const label=add(section,'label','stage-select-label','Choisir un univers visuel');
+ const menu=add(label,'select','stage-picker');menu.setAttribute('aria-label','Univers des illustrations Iconik');
+ const names={camping:'Camping entre amis',jardinage:'Les jardins du village',jazz:'Le festival de jazz'};
+ for(const theme of themes){const opt=add(menu,'option','',names[theme]||theme);opt.value=theme;}
+ menu.value=iconikVisualTheme;
+ menu.addEventListener('change',()=>{try{sessionStorage.setItem('ekole-iconik-visuel',menu.value);}catch(_){}location.reload();});
+ add(section,'p','hint','Variantes intégrées au catalogue · Le contenu pédagogique demeure identique.');
+}
 async function showApprovedImages(host,cid,index){
- const theme=selectedPastoralStyle()?.id || selectedUniverse()?.id;
+ const theme=selectedPastoralStyle()?.id || iconikVisualTheme || selectedUniverse()?.id;
  const suffix=theme?'?theme='+encodeURIComponent(theme):'';
  let data;try{data=await fetchJson('/api/visuels/'+encodeURIComponent(cid)+'.json'+suffix);}catch(_){return;}
  const placement=index<2?'decouvrir':index<4?'explorer':'essayer';
@@ -263,6 +285,7 @@ async function detail(root,c){
  heading(root,c.titre,c.objectif||'',c.discipline);
  pickUniverse(root);
  pickPastoralStyle(root);
+ if(pack?.id==='primaire-qc')await pickIconikTheme(root,c.id);
  presenterCompagnon(root,mode==='pratique'?'Observe les indices et essaie par toi-même.':'Découvrons cette notion ensemble.','expliquer');
  const themed=await universeForCourse(root,c,retour);
  if(themed)c={...c,activite_locale:true,activites_locales:[themed,...(c.activites_locales||[])]};
@@ -303,8 +326,13 @@ async function detail(root,c){
  const progress=add(root,'div','step-progress');progress.setAttribute('role','progressbar');progress.setAttribute('aria-valuemin','1');progress.setAttribute('aria-valuemax',String(data.modules.length));progress.setAttribute('aria-valuenow',String(index+1));progress.setAttribute('aria-label','Étape affichée');add(progress,'span','step-progress-bar').style.width=((index+1)/data.modules.length*100)+'%';
  const panel=add(root,'article','lesson-panel');add(panel,'h2','lesson-title',mod.titre||'Étape');
  await showApprovedImages(panel,c.id,index);
- const note=add(panel,'p','lesson-context','Lis une partie à la fois. Tu peux revenir aux autres étapes avec les boutons ci-dessous.');
- renderMarkdown(panel,mod.texte||'',{course:c.id,retour,moduleIds:data.modules.map(m=>m.id)});
+ // Illustration et texte côte à côte lorsque l’espace disponible le permet.
+ const body=add(panel,'div','lesson-reading');
+ const figures=Array.from(panel.querySelectorAll(':scope > .lesson-illustration'));
+ if(figures.length){const art=add(body,'div','lesson-art');for(const figure of figures)art.append(figure);body.classList.add('lesson-with-art');}
+ const reading=add(body,'div','lesson-reading-text');
+ const note=add(reading,'p','lesson-context','Lis une partie à la fois. Tu peux revenir aux autres étapes avec les boutons ci-dessous.');
+ renderMarkdown(reading,mod.texte||'',{course:c.id,retour,moduleIds:data.modules.map(m=>m.id)});
  const controls=add(root,'nav','step-controls');controls.setAttribute('aria-label','Navigation dans les étapes');
  if(index>0)buttonlink(controls,'← Étape précédente',ctxLink(c.id,retour,{module:data.modules[index-1].id}),'button-link');
  else add(controls,'span','hint','Début du cours');
@@ -418,7 +446,7 @@ async function main(){try{
  if(data[2].status==='fulfilled'&&data[2].value.format==='ekole.activities-preview/1')activities=data[2].value;
  if(data[4].status==='fulfilled'&&Array.isArray(data[4].value))reviewedBanks=new Set(data[4].value);
  window.EkolePersonnages.configure(data[3].status==='fulfilled'?data[3].value:null);
- COMPAGNON_THEMES=window.EkolePersonnages.catalogue.compagnons||[];
+ COMPAGNON_THEMES=window.EkolePersonnages.choices();
  if(pack.univers_classe&&base==='/eleve/'){
   try{
    universe=await fetchJson('/api/univers.json');
@@ -481,3 +509,8 @@ function renderMarkdown(host,text,context){const wrap=add(host,'div','markdown')
  }
 }
 main();
+
+/* kOA : choix par rôle pour les illustrations libres */
+
+/* kOA : ergonomie eleve v1 */
+

@@ -195,3 +195,6 @@ button.secondary:hover:not(:disabled),#editor button.b3-secondary:hover:not(:dis
 .tandem-task { padding:.8rem; border:1px solid #bbb; border-radius:9px; }
 .tandem-task h3 { font-size:1rem; margin:.35rem 0; overflow-wrap:anywhere; }
 .tandem-task p { margin:.25rem 0; }
+
+/* Correctif kOA : identité de marque des en-têtes. */
+.header .brand strong,.header nav a{color:#1e6864}.top{background:#1e6864}.top-mark img{filter:brightness(0) invert(1)}

@@ -1,14 +1,46 @@
 /* Extension de l'interface élève actuelle, sans images ni service tiers. */
 .mission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:1rem;margin:1.2rem 0 2rem}
-.mission-tile,.mission-play,.mission-step,.mission-exercise{border:1px solid #bdd3e3;background:#fff;border-radius:18px;padding:1.25rem;box-shadow:0 2px 10px #0036550c}
+.mission-tile,.mission-play,.mission-step,.mission-exercise{border:1px solid #bfdad6;background:#fff;border-radius:18px;padding:1.25rem;box-shadow:0 2px 10px #1e68640c}
 .mission-tile{display:flex;flex-direction:column;gap:.5rem}.mission-tile h2{font-size:1.3rem;margin:.35rem 0}.mission-tile p{margin:.2rem 0}.mission-tile .mission-btn{margin-top:auto}
-.mission-tag{display:inline-block;border-radius:999px;border:1px solid #bbd7e9;background:#eaf5fa;padding:.18rem .65rem;font-size:.86rem;margin:.2rem .3rem .2rem 0}
-.mission-muted{color:#526477;font-size:.9rem;line-height:1.5}.mission-warning{padding:.8rem 1rem;border-left:4px solid #a87d00;background:#fff7e3;border-radius:8px;font-size:.92rem}
-.mission-btn,.mission-back{display:inline-flex;align-items:center;justify-content:center;border:1px solid #236389;border-radius:12px;background:#fff;color:#164262;min-height:44px;padding:.7rem .95rem;cursor:pointer;font-weight:700;font-size:1rem}
-.mission-primary{background:#175b85;color:white}.mission-btn:hover,.mission-back:hover{outline:2px solid #a8d5e5;outline-offset:2px}.mission-btn:focus-visible,.mission-back:focus-visible{outline:3px solid #e2a200;outline-offset:2px}
+.mission-tag{display:inline-block;border-radius:999px;border:1px solid #bfdad6;background:#e8f3f2;padding:.18rem .65rem;font-size:.86rem;margin:.2rem .3rem .2rem 0}
+.mission-muted{color:#506c69;font-size:.9rem;line-height:1.5}.mission-warning{padding:.8rem 1rem;border-left:4px solid #a87d00;background:#fff7e3;border-radius:8px;font-size:.92rem}
+.mission-btn,.mission-back{display:inline-flex;align-items:center;justify-content:center;border:1px solid #1e6864;border-radius:12px;background:#fff;color:#1e6864;min-height:44px;padding:.7rem .95rem;cursor:pointer;font-weight:700;font-size:1rem}
+.mission-primary{background:#1e6864;color:white}.mission-btn:hover,.mission-back:hover{outline:2px solid #bfdad6;outline-offset:2px}.mission-btn:focus-visible,.mission-back:focus-visible{outline:3px solid #e2a200;outline-offset:2px}
 .mission-role-row{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0 1.5rem}.mission-play{max-width:750px}.mission-play h2{font-size:1.4rem}.mission-actions{margin:1.2rem 0}.mission-actions strong{display:block;margin-bottom:.4rem}
-.mission-step{margin:1rem 0;background:#f8fbfd}.mission-step h4{font-size:1.15rem;margin:.2rem 0 .6rem}.mission-entry{display:block;width:100%;box-sizing:border-box;border:1px solid #668da5;background:#fff;color:#18364d;border-radius:10px;min-height:5rem;padding:.7rem;font:inherit;margin:.6rem 0}
-.mission-feedback{min-height:1.4rem;color:#175a34;font-weight:650}.mission-exercise{background:#eff8f1;margin:1.3rem 0}.mission-answer{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.7rem 0}.mission-answer input{font:inherit;font-size:1.1rem;padding:.6rem;width:7rem;border:1px solid #567a90;border-radius:9px}
+.mission-step{margin:1rem 0;background:#f3f9f8}.mission-step h4{font-size:1.15rem;margin:.2rem 0 .6rem}.mission-entry{display:block;width:100%;box-sizing:border-box;border:1px solid #8ab6b1;background:#fff;color:#203c39;border-radius:10px;min-height:5rem;padding:.7rem;font:inherit;margin:.6rem 0}
+.mission-feedback{min-height:1.4rem;color:#175a34;font-weight:650}.mission-exercise{background:#eff8f1;margin:1.3rem 0}.mission-answer{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.7rem 0}.mission-answer input{font:inherit;font-size:1.1rem;padding:.6rem;width:7rem;border:1px solid #8ab6b1;border-radius:9px}
 @media(max-width:550px){.mission-tile,.mission-play,.mission-step,.mission-exercise{padding:.9rem}.mission-grid{grid-template-columns:1fr}.mission-role-row .mission-btn{flex:1}}
 
-.mission-choice{border-left:3px solid #91bad0;padding-left:.6rem;margin:1rem 0}.mission-action{margin:.15rem .35rem .2rem 0;font-size:.88rem}.mission-progress{font-weight:700;color:#125a82}.mission-celebrate{font-size:1.05rem;padding:.8rem;background:#ecf8ed;border-radius:10px}
+.mission-choice{border-left:3px solid #bfdad6;padding-left:.6rem;margin:1rem 0}.mission-action{margin:.15rem .35rem .2rem 0;font-size:.88rem}.mission-progress{font-weight:700;color:#1e6864}.mission-celebrate{font-size:1.05rem;padding:.8rem;background:#ecf8ed;border-radius:10px}
+
+/* kOA — marque des missions */
+.mission-btn,.mission-back{border-color:#1e6864;color:#1e6864}
+.mission-btn.mission-primary,.mission-primary{background:#1e6864;color:#fff;border-color:#1e6864}
+.mission-btn.mission-primary:hover{background:#175450;color:#fff}
+.mission-btn:not(.mission-primary):hover,.mission-back:hover{background:#e8f3f2;color:#175450}
+
+/* kOA : ergonomie eleve v1 */
+/* Les personnages sont les ressources publiées du catalogue, sans nouvelles images. */
+.mission-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.mission-tile{padding:13px;gap:8px;min-width:0}
+.mission-art{display:flex;justify-content:center;align-items:end;gap:2px;min-height:118px;padding:6px 2px;background:#e8f3f2;border-radius:12px;overflow:hidden}
+.mission-art>.personnage-portrait,.mission-art>.personnage-duo{flex:1 1 0;min-width:0;max-width:104px;height:112px}
+.mission-art .personnage-duo>.personnage-portrait{width:50%;min-width:0;height:100%}
+.mission-tile .mission-tag{align-self:flex-start;margin:0}
+.mission-tile h2{margin:2px 0;font-size:1.18rem}
+.mission-tile p{margin:0;line-height:1.45}
+.mission-tile .mission-muted{margin-bottom:5px;overflow-wrap:anywhere}
+.mission-role-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
+.mission-role-row .mission-btn{flex-direction:column;gap:6px;padding:10px 6px;text-align:center;line-height:1.3;overflow-wrap:anywhere}
+.mission-role-row .personnage-portrait{width:112px;height:112px;max-width:100%}
+.mission-role-row .personnage-duo>.personnage-portrait{width:56px;height:96px}
+.mission-play{max-width:none;width:100%;container-type:inline-size}
+.mission-role-heading{display:flex;align-items:center;gap:14px;padding:10px;background:#e8f3f2;border-radius:12px}
+.mission-role-heading>.personnage-portrait{width:116px;height:116px}
+.mission-role-title{min-width:0}.mission-role-title h2,.mission-role-title p{margin:0 0 4px}
+.mission-challenges{min-width:0}.mission-steps{min-width:0}.mission-step{padding:14px}
+.mission-step:first-child,.mission-exercise{margin-top:0}
+.mission-exercise-note{display:block;margin-top:10px}
+@container (min-width:680px){.mission-challenges.mission-has-exercise{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}}
+@media(max-width:550px){.mission-role-row{grid-template-columns:repeat(2,minmax(0,1fr))}.mission-art{min-height:100px}.mission-art>.personnage-portrait{height:96px}.mission-role-heading>.personnage-portrait{width:84px;height:84px}}
+

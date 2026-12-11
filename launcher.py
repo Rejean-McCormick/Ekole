@@ -281,6 +281,28 @@ def create_handler(env: Environment, teacher: bool = False):
                 return self.respond(404, b'Illustration de personnage indisponible')
             # Inventaire visuel : prompts et images brutes sont réservés à l'enseignant.
             image_theme = urllib.parse.parse_qs(u.query).get('theme', [''])[0]
+            # Iconik : ne lister que les variantes déjà intégrées au pack.
+            themed = re.fullmatch(r'/api/visuels-themes/([A-Za-z0-9_-]{1,80})\.json', route)
+            if themed:
+                cid = themed[1]
+                if cid not in env.by_id or env.content is None:
+                    return self.respond(404,b'Visuels indisponibles')
+                folder = env.content / 'publications' / 'visuels-themes'
+                choices = []
+                if folder.is_dir() and folder.resolve().is_relative_to(env.content.resolve()):
+                    for sub in sorted(folder.iterdir()):
+                        if not sub.is_dir() or sub.is_symlink() or not visuels_themes.THEME.fullmatch(sub.name):
+                            continue
+                        for slot in visuals.entries(env.content,cid):
+                            path = visuels_themes.image(env.content,cid,slot,sub.name)
+                            if path:
+                                try:
+                                    visuals.image_info(path.read_bytes())
+                                except (OSError, ValueError):
+                                    continue
+                                choices.append(sub.name)
+                                break
+                return self.json(200, {'cours_id':cid,'themes':choices})
             visual = re.fullmatch(r'/api/visuels/([A-Za-z0-9_-]{1,80})\.json', route)
             if visual:
                 cid=visual[1]

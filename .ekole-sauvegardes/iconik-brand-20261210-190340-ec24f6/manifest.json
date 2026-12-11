@@ -1,0 +1,26 @@
+[
+  {
+    "file": "site/index.html",
+    "existed": true
+  },
+  {
+    "file": "enseignant-app/index.html",
+    "existed": true
+  },
+  {
+    "file": "site/style.css",
+    "existed": true
+  },
+  {
+    "file": "enseignant-app/style.css",
+    "existed": true
+  },
+  {
+    "file": "launcher.py",
+    "existed": true
+  },
+  {
+    "file": "site/app.js",
+    "existed": true
+  }
+]
