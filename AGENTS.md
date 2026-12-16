@@ -13,3 +13,8 @@ Ce fichier est une **proposition de navigation** issue du snapshot du 20 novembr
 - Ne pas agir sur Git, données privées, déploiements, permissions ou preuves de maturité sans validation explicite.
 - Exécuter seulement les tests du propriétaire après vérification de leurs préconditions; conserver les résultats et refus.
 - Ne pas imposer Kristal Framework v11 pour lire ou documenter un dépôt historique.
+
+
+<!-- ekole-media-map-20261214:begin -->
+> **Médias, thèmes et composition statique (2026-12-14).** Avant tout diagnostic de médias manquants, distinguer les slots déclarés, les lots de production, les variantes du portail et les fichiers approuvés. Consulter [Médias, thèmes et composition statique](docs/MEDIAS_ET_COMPOSITION_STATIQUE.md). Cette note complète les contrats existants sans changer les autorisations.
+<!-- ekole-media-map-20261214:end -->

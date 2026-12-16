@@ -56,3 +56,8 @@ The [English education-boundary specification](docs/FINAL_SYSTEM_EDUCATION_ALIGN
 ## Personnages et médias
 
 Le moteur lit les catalogues `ekole.personnages/1` à `/4`. Le pack sélectionné détermine le format, les rôles et les fichiers effectivement disponibles. Voir [l’intégration des personnages](docs/PERSONNAGES_ALIGNMENT.md) et [les sources du pack Québec](https://github.com/Rejean-McCormick/Ekole-Quebec/blob/main/personnages/README.md).
+
+
+<!-- ekole-media-map-20261214:begin -->
+> **Médias, thèmes et composition statique (2026-12-14).** Avant tout diagnostic de médias manquants, distinguer les slots déclarés, les lots de production, les variantes du portail et les fichiers approuvés. Consulter [Médias, thèmes et composition statique](docs/MEDIAS_ET_COMPOSITION_STATIQUE.md). Cette note complète les contrats existants sans changer les autorisations.
+<!-- ekole-media-map-20261214:end -->

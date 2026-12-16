@@ -40,3 +40,8 @@
 
 - [`AI_CONTEXT.md`](AI_CONTEXT.md) — workflow et frontières de confiance propres au dépôt.
 - `PROFIL_INGENIERIE.md` — facultatif, mesuré par RepoSurveyor sur le checkout local avec confirmation.
+
+
+<!-- ekole-media-map-20261214:begin -->
+> **Médias, thèmes et composition statique (2026-12-14).** Avant tout diagnostic de médias manquants, distinguer les slots déclarés, les lots de production, les variantes du portail et les fichiers approuvés. Consulter [Médias, thèmes et composition statique](../MEDIAS_ET_COMPOSITION_STATIQUE.md). Cette note complète les contrats existants sans changer les autorisations.
+<!-- ekole-media-map-20261214:end -->

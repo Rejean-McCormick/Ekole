@@ -53,3 +53,8 @@ Pour le fonctionnement d’une aventure de classe, ouvrez l’[architecture coll
 - [Mise à jour de l’expérience 3e année](../MISE_A_JOUR_3E.md), [moteur v3](../MISE_A_JOUR_V3.md) et [validation du découplage](../VALIDATION.md).
 - [Notice de mise à jour visuelle](../LISEZ-MOI_BRAND_UPDATE.txt) et [notice du paquet Tandem P1](../README_EKOLE_TANDEM_P1.txt).
 - [Contrats de l’atelier PRF-22](../outils/compositeur_prf22_v0_3/docs/CONTRATS_INTEROP.md) et [rapport de l’OpsConsole](../legacy/opsconsole/evidence/VALIDATION_0.1.md).
+
+
+<!-- ekole-media-map-20261214:begin -->
+> **Médias, thèmes et composition statique (2026-12-14).** Avant tout diagnostic de médias manquants, distinguer les slots déclarés, les lots de production, les variantes du portail et les fichiers approuvés. Consulter [Médias, thèmes et composition statique](MEDIAS_ET_COMPOSITION_STATIQUE.md). Cette note complète les contrats existants sans changer les autorisations.
+<!-- ekole-media-map-20261214:end -->

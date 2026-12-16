@@ -58,3 +58,8 @@ Ce repère s’applique aussi à une interface assistée par IA. Partez de l’i
 ## Guides de travail
 
 Suivez [le démarrage](DEMARRAGE.md), [la conception et la publication](AUTEUR_ET_PUBLICATION.md) ou [les instructions de navigation assistée](NAVIGATION_IA.md) selon le travail à faire.
+
+
+<!-- ekole-media-map-20261214:begin -->
+> **Médias, thèmes et composition statique (2026-12-14).** Avant tout diagnostic de médias manquants, distinguer les slots déclarés, les lots de production, les variantes du portail et les fichiers approuvés. Consulter [Médias, thèmes et composition statique](MEDIAS_ET_COMPOSITION_STATIQUE.md). Cette note complète les contrats existants sans changer les autorisations.
+<!-- ekole-media-map-20261214:end -->

@@ -27,3 +27,8 @@
 | Moodle / UCKK | Le [pont candidat Québec](https://github.com/Rejean-McCormick/Ekole-Quebec/blob/main/moodle/README.md) décrit un plan à blanc et un lecteur proposé. Une passation ou une écriture exige un contrat accepté et une confirmation du système [UCKK](https://github.com/Rejean-McCormick/UCKK/blob/main/README.md) concerné. |
 
 Pour une diffusion, consignez la révision source, la sortie approuvée, son public, les droits applicables et la décision du responsable du canal.
+
+
+<!-- ekole-media-map-20261214:begin -->
+> **Médias, thèmes et composition statique (2026-12-14).** Avant tout diagnostic de médias manquants, distinguer les slots déclarés, les lots de production, les variantes du portail et les fichiers approuvés. Consulter [Médias, thèmes et composition statique](MEDIAS_ET_COMPOSITION_STATIQUE.md). Cette note complète les contrats existants sans changer les autorisations.
+<!-- ekole-media-map-20261214:end -->
