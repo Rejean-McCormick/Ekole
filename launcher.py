@@ -157,6 +157,17 @@ class Environment:
         return p
 
 
+def education_destination(value: str | None = None) -> str:
+    """Only deployment-operator configuration; never a URL from the browser."""
+    value = value or os.environ.get('EKOLE_ORGO_EDUCATION_URL') or 'http://127.0.0.1:21110/education-session'
+    u = urllib.parse.urlsplit(value)
+    if (not u.hostname or u.username or u.password or u.query or u.fragment or
+        u.path != '/education-session' or any(ord(c) < 33 or ord(c) == 127 for c in value) or
+        not (u.scheme == 'https' or (u.scheme == 'http' and u.hostname in ('127.0.0.1', 'localhost', '::1')))):
+        raise ValueError('EKOLE_ORGO_EDUCATION_URL invalide')
+    _ = u.port  # rejects malformed port
+    return value
+
 def create_handler(env: Environment, teacher: bool = False):
     directory = ENGINE / ('enseignant-app' if teacher else 'site')
 
@@ -209,6 +220,15 @@ def create_handler(env: Environment, teacher: bool = False):
                 return
             if teacher and not self.authed():
                 return self.respond(401, b'Espace local protege. Relancer le lanceur et utiliser son lien de session.')
+            if route == '/education-session':
+                try:
+                    destination = education_destination()
+                except ValueError:
+                    return self.respond(503, b'Portail de classe non configure')
+                self.send_response(303)
+                self.send_header('Location', destination)
+                self.end_headers()
+                return
             univers = env.activity_catalogue.univers if env.activity_catalogue else None
             if univers and route.startswith('/api/univers'):
                 try:

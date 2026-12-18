@@ -1,0 +1,15 @@
+/* Facet outer shell; narrative themes and course/character art remain content-owned. */
+body.ekole-facet{background:var(--koa-canvas);color:var(--koa-text);font:var(--koa-facet-body)/1.55 var(--koa-font-ui)}
+.ekole-facet .header,.ekole-facet .top{background:var(--koa-surface);color:var(--koa-text);border-bottom:1px solid var(--koa-line);padding:var(--koa-space3) max(var(--koa-space4),calc((100vw - 1232px)/2))}
+.ekole-facet .header nav a,.ekole-facet .top a{color:var(--koa-focus)}
+.ekole-facet .top p,.ekole-facet .brand small{color:var(--koa-muted)}
+.ekole-facet .brand-mark,.ekole-facet .top-mark{width:48px;height:27px;background:var(--koa-brand-on-primary);border-radius:var(--koa-radius-small);padding:3px 4px}
+.ekole-facet .top-mark img{filter:none}
+.ekole-facet .layout{max-width:1280px;gap:var(--koa-facet-gap)}
+.ekole-facet .sidebar,.ekole-facet .path-card,.ekole-facet .card,.ekole-facet .mission-tile,.ekole-facet .mission-play,.ekole-facet .mission-step,.ekole-facet .mission-exercise,.ekole-facet .course-objective,.ekole-facet .lesson-panel{background:var(--koa-surface);color:var(--koa-text);border:1px solid var(--koa-line);border-radius:var(--koa-facet-radius);box-shadow:var(--koa-facet-shadow)}
+.ekole-facet .mission-btn,.ekole-facet .mission-back,.ekole-facet .button-link{background:var(--koa-surface);color:var(--koa-text);min-height:var(--koa-target-size);border:1px solid var(--koa-control-line);border-radius:var(--koa-facet-control-radius)}
+.ekole-facet .mission-primary,.ekole-facet .button-link.primary,.ekole-facet .facet-action[data-primary]{background:var(--koa-brand-primary);color:var(--koa-brand-on-primary);border-color:var(--koa-brand-primary)}
+.ekole-facet nav a{display:inline-flex;align-items:center;min-height:var(--koa-target-size)}
+.ekole-facet :focus-visible{outline:2px solid var(--koa-focus);outline-offset:3px}
+.ekole-facet .edu-local-info{max-width:760px;margin:var(--koa-space6) auto;padding:var(--koa-space5)}
+@media(max-width:820px){.ekole-facet .layout{grid-template-columns:minmax(0,1fr);padding:var(--koa-space4)}.ekole-facet .header nav{gap:var(--koa-space2)}.ekole-facet .edu-local-info{margin:var(--koa-space3)}}

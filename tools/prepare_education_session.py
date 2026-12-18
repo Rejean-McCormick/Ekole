@@ -16,7 +16,7 @@ def main():
         p.error("Identifiant de mission invalide")
     for root in [args.kompose,args.akor]:
         sys.path.insert(0,str((root/"src").resolve()))
-    from kompose.education_plan import compile_education_plan
+    from kompose.education_plan import compile_education_plan, propose_resource_candidates
     from akor.education_review import review_education_plan
     load=lambda f:json.loads(f.read_text(encoding="utf-8-sig"))
     mission=load(args.kontexte/"data/missions"/(args.mission+".json"))
@@ -42,6 +42,9 @@ def main():
             c=by_course[entry["course_id"]]
             candidates.append({"step_id":entry["step_id"],"course_id":c["id"],"titre":c["titre"],"reason":entry["reason"]})
     report["curriculum_candidates"]=candidates
+    # All suggestions are teacher-only. Orgo's reviewed plan is unchanged until
+    # the teacher explicitly accepts individual resource candidates.
+    report["resource_candidates"]=propose_resource_candidates(plan,course_titles={c["id"]:c["titre"] for c in courses})
     # exclusive creation: private data must not overwrite arbitrary existing files.
     with args.output.open("x",encoding="utf-8") as f:
         json.dump({"format":"ekole.education-teacher-draft/1","private_teacher_only":True,"plan":plan,"review":report},f,ensure_ascii=False,indent=2)
