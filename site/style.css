@@ -170,3 +170,5 @@ footer{border-top-color:var(--brand-line);color:var(--brand-muted)}
 @container (min-width:620px){.lesson-reading.lesson-with-art{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}}
 @media(max-width:550px){.compagnon-options{grid-template-columns:repeat(2,minmax(0,1fr))}.compagnon-option-libre>.personnage-portrait{width:116px;height:116px}.compagnon-apercu>.personnage-portrait{width:84px;height:84px}}
 
+.brand .brand-home{color:inherit;text-decoration:none}
+.brand .brand-home:hover strong{text-decoration:underline}

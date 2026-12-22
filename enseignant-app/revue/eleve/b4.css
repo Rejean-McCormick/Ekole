@@ -9,3 +9,6 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 .revue-nav{background:#e7f1f5;color:#153f54;padding:12px 20px;display:flex;flex-wrap:wrap;gap:16px;font-size:14px}.revue-link{color:#0c5c79}
+.brand .brand-home{color:inherit}
+.brand .brand-home,.brand .logo{text-decoration:none}
+.brand .brand-home:hover b{text-decoration:underline}

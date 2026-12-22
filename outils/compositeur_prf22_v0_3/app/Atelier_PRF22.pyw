@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import sys
+import webbrowser
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, simpledialog
 from pathlib import Path
@@ -19,6 +20,15 @@ from composer_core import PREFERRED_KONTEXTE, compose_draft, export_activity_ind
 
 
 class Application(tk.Tk):
+    def _open_wormhole(self, event=None):
+        try:
+            if webbrowser.open_new_tab("http://127.0.0.1:47653/"):
+                return "break"
+        except (OSError, webbrowser.Error):
+            pass
+        messagebox.showwarning("Wormhole", "Impossible d’ouvrir le navigateur par défaut.", parent=self)
+        return "break"
+
     def __init__(self, initial_file=None, source_root=None):
         super().__init__()
         self.title("Ékole · Atelier PRF-22 (intégré au dépôt Ékole)")
@@ -63,6 +73,10 @@ class Application(tk.Tk):
         style.configure("TNotebook.Tab", padding=(15, 10))
         bar = ttk.Frame(self, padding=10)
         bar.pack(fill="x")
+        wormhole = ttk.Button(bar, text="kOA · Ouvrir Wormhole", cursor="hand2",
+                              takefocus=True, command=self._open_wormhole)
+        wormhole.bind("<Return>", self._open_wormhole)
+        wormhole.pack(side="left", padx=(0, 12))
         ttk.Label(bar, text="Ékole · Compositeur PRF-22", font=("Segoe UI", 18, "bold")).pack(side="left", padx=(3, 20))
         ttk.Label(bar, text="BROUILLON — aucune séance réelle", foreground="#855c1f").pack(side="right")
         source = ttk.Frame(self, padding=(15, 3, 15, 5))

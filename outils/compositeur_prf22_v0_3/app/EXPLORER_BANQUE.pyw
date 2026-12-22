@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import webbrowser
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -13,6 +14,15 @@ REPO_ROOT=ROOT.parents[1]
 BANK=Path(os.environ.get('EKOLE_PRF22_BANQUE_ROOT',str(REPO_ROOT/'banques'/'prf22'/('candidats-v0_7' if (REPO_ROOT/'banques'/'prf22'/'candidats-v0_7'/'MANIFEST.json').is_file() else 'candidats-v0_6' if (REPO_ROOT/'banques'/'prf22'/'candidats-v0_6'/'MANIFEST.json').is_file() else 'candidats-v0_4'))))
 
 class Explorer(tk.Tk):
+    def _open_wormhole(self, event=None):
+        try:
+            if webbrowser.open_new_tab("http://127.0.0.1:47653/"):
+                return "break"
+        except (OSError, webbrowser.Error):
+            pass
+        messagebox.showwarning("Wormhole", "Impossible d’ouvrir le navigateur par défaut.", parent=self)
+        return "break"
+
     def __init__(self):
         super().__init__()
         self.title('Ékole · Banque de situations PRF-22 (candidates à réviser)')
@@ -21,6 +31,10 @@ class Explorer(tk.Tk):
         self.pathvar=tk.StringVar(value=str(BANK))
         self.index=[];self.current={}
         bar=ttk.Frame(self,padding=12);bar.pack(fill='x')
+        wormhole = ttk.Button(bar, text="kOA · Ouvrir Wormhole", cursor="hand2",
+                              takefocus=True, command=self._open_wormhole)
+        wormhole.bind("<Return>", self._open_wormhole)
+        wormhole.pack(side="left", padx=(0, 12))
         ttk.Label(bar,text='Banque PRF-22 · Propositions à réviser',font=('Segoe UI',16,'bold')).pack(side='left')
         ttk.Label(bar,text='AUCUNE SÉANCE · AUCUN DROIT',foreground='#96641f').pack(side='right')
         path=ttk.Frame(self,padding=(12,0,12,8));path.pack(fill='x')

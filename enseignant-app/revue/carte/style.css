@@ -49,3 +49,4 @@
 @media (prefers-reduced-motion: reduce) { .graph-secondary-preview { animation: none; } }
 
 .graph-hint { color:#a9c4d1; font-size:11px; text-align:center; margin:0 8px 12px; line-height:1.5; }
+.brand a.brand-mark{text-decoration:none}
