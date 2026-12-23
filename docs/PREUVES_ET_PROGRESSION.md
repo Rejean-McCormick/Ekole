@@ -62,3 +62,18 @@ Aucune collecte d'identité réelle sans authentification, autorisations, durée
 ## Condition de qualification de la banque étendue (11 novembre 2026)
 
 Les 52 étapes des six nouvelles missions Kontexte possèdent pour l’instant `curriculum_ids: []`. Un statut Orgo `done` ou une tentative Inkuisite ne peut pas être converti en acquis validé en l’absence d’un lien curriculum explicitement approuvé et d’une observation pédagogique attribuable à un élève autorisé. Les identifiants de mission et de rôle ne doivent pas être utilisés comme identifiants d’élève.
+
+## Inventaire de revue par étape
+
+Depuis le dépôt Ékole, avec les quatre dépôts voisins, exécuter la commande suivante dans un dossier privé. La sortie doit être un fichier neuf.
+
+```sh
+python tools/prepare_education_session.py --kontexte ../Kontexte --kompose ../Kompose --akor ../Akor --quebec ../Ekole-Quebec --coverage --output couverture.json
+python -m unittest discover -s tests -p test_education_coverage.py
+```
+
+Pour les tests, on peut renseigner les variables `KONTEXTE_ROOT`, `KOMPOSE_ROOT`, `AKOR_ROOT` et `EKOLE_QUEBEC_ROOT` si les dépôts sont ailleurs. L'inventaire exige la concordance des missions, du catalogue élastique et de l'index québécois de propositions. Un index absent, périmé, ambigu ou approuvant automatiquement empêche l'inventaire. Le mode `--mission` reste utilisable sans index.
+
+Chaque étape est comptée une fois. Les 92 étapes des 17 missions fournies comprennent 37 étapes avec une référence déclarée (`declared`), 30 avec une proposition seulement (`proposed_only`) et 25 sans rattachement (`unlinked`). Examiner ces dernières par `mission_id`, `source_version` et `step_id`. Les propositions restent dans la revue. Aucune des trois catégories ne prouve une maîtrise ni une approbation.
+
+La projection propriétaire Kontexte accepte 7 missions synthétiques et 63 étapes pour les cartes de revue. Dix missions restent bloquées pour absence de garanties structurées, conformément à `Kontexte/docs/banque-worlds/VALIDATION_TANDEM_2026_11_11.md`. Tout changement de corpus demande une nouvelle revue des totaux de référence.

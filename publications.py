@@ -2,7 +2,9 @@
 Le dossier expert original reste immuable à travers ce workflow.
 """
 from __future__ import annotations
+from contextlib import contextmanager
 import hashlib
+import os
 import json
 import pathlib
 import re
@@ -17,6 +19,30 @@ EXPERT_MARKERS=(
 
 def paths(root,cid):
     return root/'brouillons'/'eleve'/(cid+'.json'),root/'publications'/'eleve'/(cid+'.json')
+
+
+@contextmanager
+def _course_lock(root, cid):
+    """Share an OS lock across editor threads and local launcher processes."""
+    path = root / '.ekole-sauvegardes' / 'locks' / (cid + '.lock')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_symlink():
+        raise ValueError('Verrou symbolique interdit')
+    with path.open('a+b') as lock:
+        # Closing the handle releases the lock, including after a failed write.
+        if os.name == 'nt':
+            import msvcrt
+            # Windows permits locking a range beyond the current end of file.
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        yield
+
+
+def allowed(doc):
+    return doc.get('publication_autorisee') is not False and doc.get('publication_eleve') is not False
 
 
 def draft_read(root,cid,expert):
@@ -62,6 +88,13 @@ def validate(new,expert,complete=False):
 
 
 def draft_save(root,cid,incoming,expert):
+    if not isinstance(incoming,dict):
+        raise ValueError('Brouillon JSON attendu')
+    with _course_lock(root,cid):
+        return _save_locked(root,cid,incoming,expert)
+
+
+def _save_locked(root,cid,incoming,expert):
     doc,destination=paths(root,cid)
     if doc.is_symlink():raise ValueError('Brouillon symbolique interdit')
     prior=doc.read_bytes() if doc.is_file() else None
@@ -73,18 +106,38 @@ def draft_save(root,cid,incoming,expert):
         backup.mkdir(parents=True,exist_ok=True)
         (backup/(secrets.token_hex(8)+'.json')).write_bytes(prior)
     atomic_json(doc,data)
-    return {'resultat':'brouillon_sauve','_revision':hashlib.sha256(doc.read_bytes()).hexdigest()}
+    written=doc.read_bytes()
+    if json.loads(written) != data:
+        raise FileExistsError('Brouillon remplacé pendant l’enregistrement. Rechargez la leçon.')
+    return {'resultat':'brouillon_sauve','_revision':hashlib.sha256(written).hexdigest()}
 
 
-def publish(root,cid,expert):
+def publish(root,cid,expert,expected_revision=None):
+    if not isinstance(expected_revision,str) or not re.fullmatch(r'[0-9a-f]{64}',expected_revision):
+        raise ValueError('Révision relue requise. Rechargez la leçon.')
+    with _course_lock(root,cid):
+        return _publish_locked(root,cid,expert,expected_revision)
+
+
+def _publish_locked(root,cid,expert,expected_revision):
     draft,destination=paths(root,cid)
     if draft.is_symlink() or not draft.is_file():raise ValueError('Aucun brouillon à publier')
-    incoming=json.loads(draft.read_text(encoding='utf-8'))
+    raw=draft.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_revision:
+        raise FileExistsError('Brouillon modifié depuis la relecture. Rechargez la leçon.')
+    incoming=json.loads(raw)
+    if not isinstance(incoming,dict) or not allowed(incoming) or not allowed(expert):
+        raise ValueError('Diffusion de cette leçon non autorisée par le paquet')
     data=validate(incoming,expert,True)
+    if data != incoming:
+        raise FileExistsError('Source modifiée depuis la relecture. Rechargez la leçon.')
     if destination.is_symlink():raise ValueError('Publication symbolique interdite')
     if destination.is_file():
+        existing=json.loads(destination.read_bytes())
+        if not isinstance(existing,dict) or not allowed(existing):
+            raise ValueError('Diffusion de cette leçon non autorisée par le paquet')
         backup=root/'.ekole-sauvegardes'/'publications'/'eleve'/cid
         backup.mkdir(parents=True,exist_ok=True)
         (backup/(secrets.token_hex(8)+'.json')).write_bytes(destination.read_bytes())
     atomic_json(destination,data)
-    return {'resultat':'publie','etapes':len(data['modules'])}
+    return {'resultat':'publie','etapes':len(data['modules']),'_revision':expected_revision}

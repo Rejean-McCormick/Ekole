@@ -128,15 +128,28 @@ class Environment:
             local = editorial.publication(cid)
             if local:
                 return local
-        # Le dossier expert et ses corrigés ne sont jamais lus par le portail public.
+        return self._pack_student_course(cid)
+
+    def student_available(self, cid, local_ids):
+        # The structured lesson publisher supplies its released IDs in one query.
+        if cid in local_ids:
+            return True
+        try:
+            return bool(self._pack_student_course(cid).get('modules'))
+        except (OSError, ValueError):
+            # A malformed file cannot make the rest of the catalogue disappear.
+            return False
+
+    def _pack_student_course(self, cid):
+        # Pour les paquets à vues séparées, le portail ne lit jamais le dossier expert.
         source = self.content / 'publications' / 'eleve' / (cid + '.json') if self.content else None
         if source and source.is_file() and not source.is_symlink() and source.resolve().is_relative_to(self.content.resolve()):
             data = json.loads(source.read_text(encoding='utf-8-sig'))
-            if data.get('id') != cid or not isinstance(data.get('modules'),list): raise ValueError('Publication élève invalide')
+            if not isinstance(data,dict) or data.get('id') != cid or not isinstance(data.get('modules'),list): raise ValueError('Publication élève invalide')
             # A derived learner file is not automatically an authorized public release.
             # Owner content packs (e.g. pastoral candidates) explicitly mark drafts
             # as unpublished. Never serve their lesson bodies through the public API.
-            if data.get('publication_autorisee') is False or data.get('publication_eleve') is False:
+            if not publications.allowed(data):
                 return {'id':cid, 'titre':self.by_id[cid]['titre'],
                         'statut_publication':'en_preparation', 'modules':[],
                         'message':'Cette leçon reste réservée à la revue enseignante.'}
@@ -144,7 +157,14 @@ class Environment:
         # Ancien format de paquet sans vues distinctes: compatibilité pour les écoles
         # qui publient déjà leurs textes comme du contenu public.
         if self.pack.get('politique_publication') != 'vues_separees':
-            return json.loads(self.course_path(cid).read_text(encoding='utf-8'))
+            legacy=self.course_path(cid)
+            if not legacy:
+                raise ValueError('Cours indisponible')
+            data=json.loads(legacy.read_text(encoding='utf-8-sig'))
+            if not isinstance(data,dict):
+                raise ValueError('Cours invalide')
+            if publications.allowed(data):
+                return data
         return {'id':cid,'titre':self.by_id[cid]['titre'],'statut_publication':'en_preparation',
                 'modules':[], 'message':'Cette leçon est en préparation pour les élèves. Demande une autre activité à ton enseignant.'}
 
@@ -460,7 +480,7 @@ def create_handler(env: Environment, teacher: bool = False):
                 published = editorial.published_ids() if editorial else set()
                 return self.json(200, [{
                     'id': cid, 'titre': course['titre'], 'discipline': course.get('discipline', ''),
-                    'lecon_eleve': cid in published or (env.content / 'publications/eleve' / (cid + '.json')).is_file(),
+                    'lecon_eleve': env.student_available(cid, published),
                     'activites': activities.get(cid, []), 'variantes': variants.get(cid, []), 'micro_mondes': worlds.get(cid, []),
                 } for cid, course in env.by_id.items()])
             if teacher and editorial:
@@ -497,10 +517,10 @@ def create_handler(env: Environment, teacher: bool = False):
                     return self.json(503, {'error': 'Stockage local indisponible'})
             if route == '/api/pack.json':
                 if teacher: return self.json(200,env.pack)
+                published = editorial.published_ids() if editorial else set()
                 public=dict(env.pack)
                 public['cours']=[{**{k:v for k,v in c.items() if k in ('id','titre','discipline','objectif','statut','fichier','prerequis')},
-                                   'publication_eleve': bool(env.pack.get('politique_publication') != 'vues_separees' or
-                                     (env.content and (env.content/'publications'/'eleve'/(c['id']+'.json')).is_file()))}
+                                   'publication_eleve': env.student_available(c['id'], published)}
                                   for c in env.pack['cours']]
                 if univers:
                     public['univers_classe'] = True
@@ -509,10 +529,6 @@ def create_handler(env: Environment, teacher: bool = False):
                 if env.activity_catalogue and env.activity_catalogue.explorer:
                     public['exploration_konstellation'] = True
                 projected = {c['id']: c for c in public['cours']}
-                if editorial:
-                    for cid in editorial.published_ids():
-                        if cid in projected:
-                            projected[cid]['publication_eleve'] = True
                 if env.activity_catalogue and env.activity_catalogue.worlds and env.activity_catalogue.worlds.node:
                     public['micro_mondes'] = True
                     for world in env.activity_catalogue.worlds.catalogue:
@@ -537,8 +553,11 @@ def create_handler(env: Environment, teacher: bool = False):
             if teacher and student_draft:
                 cid=student_draft[1];p=env.course_path(cid)
                 if p is None:return self.respond(404,b'Cours inconnu')
-                try:return self.json(200,publications.draft_read(env.content,cid,json.loads(p.read_text(encoding='utf8'))))
-                except (ValueError,OSError,json.JSONDecodeError):return self.respond(500,b'Brouillon invalide')
+                try:
+                    draft=publications.draft_read(env.content,cid,json.loads(p.read_text(encoding='utf-8-sig')))
+                    draft['_published_exists']=env.student_available(cid, editorial.published_ids() if editorial else set())
+                    return self.json(200,draft)
+                except (ValueError,OSError,sqlite3.Error):return self.respond(500,b'Brouillon invalide')
             student_preview=re.fullmatch(r'/api/publication-eleve/([A-Za-z0-9_-]{1,80})\.json',route)
             if teacher and student_preview:
                 cid=student_preview[1]
@@ -799,7 +818,9 @@ def create_handler(env: Environment, teacher: bool = False):
                         result=publications.draft_save(env.content,cid,json.loads(raw),expert)
                     else:
                         if self.headers.get('X-Ekole-Reviewed')!='yes':return self.respond(422,b'Confirmation de revue requise')
-                        result=publications.publish(env.content,cid,expert)
+                        review=json.loads(raw)
+                        if not isinstance(review,dict):raise ValueError('Révision relue requise')
+                        result=publications.publish(env.content,cid,expert,review.get('_revision'))
                     return self.json(200,result)
                 except FileExistsError as e:return self.respond(409,str(e).encode('utf8'))
                 except (ValueError,OSError,json.JSONDecodeError) as e:return self.respond(422,str(e).encode('utf8'))

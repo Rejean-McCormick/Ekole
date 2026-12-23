@@ -96,14 +96,18 @@
     setStatus(`${state.pack.cours.length} cours · ${state.cfg.edition?'Édition locale active':'Lecture seule'} · Publication distincte pour l’élève`);
     await render();
   }catch(e){setStatus('Chargement de l’atelier impossible : '+e.message,'error');}}
-  async function loadCourse(){const cid=$('#cours').value;state.course=null;state.revision=null;if(!cid){await render();return;}
+  let courseLoad=0;
+  async function loadCourse(){const generation=++courseLoad, cid=$('#cours').value;state.course=null;state.revision=null;if(!cid){await render();return;}
     try{const response=await fetch('/api/cours/'+safeId(cid)+'.json',{credentials:'same-origin',cache:'no-store'});
       if(!response.ok)throw Error('HTTP '+response.status);const raw=await response.text();const c=JSON.parse(raw);
-      if(c.id!==cid||!Array.isArray(c.modules))throw Error('Cours expert invalide');state.course=c;
-      if(crypto.subtle){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));state.revision=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}
-      else throw Error('Le navigateur doit être ouvert sur localhost pour modifier les textes.');
+      if(c.id!==cid||!Array.isArray(c.modules))throw Error('Cours expert invalide');
+      if(!crypto.subtle)throw Error('Le navigateur doit être ouvert sur localhost pour modifier les textes.');
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+      if(generation!==courseLoad)return;
+      state.course=c;
+      state.revision=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
       await render();
-    }catch(e){setStatus('Impossible de charger le cours : '+e.message,'error');}
+    }catch(e){if(generation===courseLoad)setStatus('Impossible de charger le cours : '+e.message,'error');}
   }
   async function selectCourse(cid,section='visuals',slot=''){if($('#cours').value!==cid){$('#cours').value=cid;await loadCourse();}state.section=section;state.slotToFocus=slot;await render();}
   let renderRevision=0;
@@ -149,7 +153,11 @@
   }
 
   async function renderStudent(root){heading(root,'Préparer la version Élève','Les six étapes destinées à l’enfant sont distinctes du Kristal. Un brouillon n’est pas publié automatiquement.');
-    const draft=await json('/api/brouillon-eleve/'+safeId(state.course.id)+'.json');const modules=draft.modules||[];
+    const cid=state.course.id, epoch=renderRevision;
+    const url='/api/brouillon-eleve/'+safeId(cid);
+    const draft=await json(url+'.json');
+    if(!sameCourse(cid)||epoch!==renderRevision)return;
+    const modules=draft.modules||[];
     note(root,draft._published_exists?'Une version Élève est publiée. Les modifications ci-dessous restent privées jusqu’à approbation.':'Aucune version Élève publiée pour ce cours.','b3-notice');
     const href=make(root,'a','b3-open-child','Voir la leçon dans l’espace Élève ↗');href.href='http://127.0.0.1:'+state.cfg.port_public+'/eleve/?cours='+safeId(state.course.id);href.target='_blank';href.rel='noopener noreferrer';
     if(state.cfg.cours_activites_locales?.includes(state.course.id)){
@@ -169,12 +177,35 @@
     const revLabel=make(footer,'label','b3-check');const confirm=make(revLabel,'input');confirm.type='checkbox';make(revLabel,'span','','J’ai relu toutes les étapes : vocabulaire adapté, réponses non dévoilées, consignes pour l’enfant uniquement.');
     const result=make(footer,'p','b3-feedback');result.setAttribute('role','status');
     const current=()=>({...draft,modules:input.map(x=>({id:x.id,titre:x.title.value,texte:x.text.value}))});
-    const save=async()=>{const response=await request('/api/brouillon-eleve/'+safeId(state.course.id)+'.json',current());draft._revision=response._revision;return response;};
-    const saveBtn=button(footer,'Enregistrer le brouillon',async()=>{saveBtn.disabled=true;try{await save();result.textContent='Brouillon enregistré, pas encore publié.';}catch(e){result.textContent='Échec : '+e.message;}finally{saveBtn.disabled=!state.cfg.edition;}},'b3-primary');
-    const publish=button(footer,'Publier pour les élèves',async()=>{if(!confirm.checked){result.textContent='Confirme d’abord ta relecture.';return;}publish.disabled=true;
-      try{await save();await request('/api/brouillon-eleve/'+safeId(state.course.id)+'/publier',{}, {'X-Ekole-Reviewed':'yes'});
+    const controls=input.flatMap(({title,text})=>[title,text]);
+    for(const field of controls)field.addEventListener('input',()=>{confirm.checked=false;});
+    const validView=()=>sameCourse(cid)&&epoch===renderRevision;
+    const busy=value=>{
+      for(const control of [...controls,confirm,saveBtn,publish])control.disabled=value||!state.cfg.edition;
+    };
+    const save=async()=>{
+      if(!validView())throw Error('Le cours sélectionné a changé.');
+      const response=await request(url+'.json',current());
+      draft._revision=response._revision;
+      return response._revision;
+    };
+    const saveBtn=button(footer,'Enregistrer le brouillon',async()=>{
+      busy(true);
+      try{await save();result.textContent='Brouillon enregistré, pas encore publié.';}
+      catch(e){result.textContent='Échec : '+e.message;}
+      finally{busy(false);}
+    },'b3-primary');
+    const publish=button(footer,'Publier pour les élèves',async()=>{
+      if(!confirm.checked){result.textContent='Confirme d’abord ta relecture.';return;}
+      busy(true);
+      try{
+        const revision=await save();
+        if(!validView()||!confirm.checked)throw Error('Relecture à confirmer de nouveau.');
+        await request(url+'/publier',{_revision:revision},{'X-Ekole-Reviewed':'yes'});
         result.textContent='Version Élève publiée et disponible après actualisation du navigateur Élève.';
-      }catch(e){result.textContent='Publication refusée : '+e.message;}finally{publish.disabled=!state.cfg.edition;}},'b3-secondary');
+      }catch(e){result.textContent='Publication refusée : '+e.message;}
+      finally{confirm.checked=false;busy(false);}
+    },'b3-secondary');
     saveBtn.disabled=publish.disabled=!state.cfg.edition;
   }
 

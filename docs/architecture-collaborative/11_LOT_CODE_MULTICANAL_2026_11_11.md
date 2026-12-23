@@ -89,3 +89,24 @@ Orgo. Les 55 liens curriculaires candidats demeurent non approuvés.
 ## Retrouver les sources et le résultat attendu
 
 Le [préparateur Ékole](../../tools/preparer_mission_collaborative.py) produit le plan et les cartes JSON. L’option Kamel ajoute le rendu imprimable lorsqu’un dépôt compatible est disponible. Voir [la mission Kontexte](https://github.com/Rejean-McCormick/Kontexte/blob/main/data/missions/fete-sorciere.json), [le paquet Orgo Worlds de revue](https://github.com/Rejean-McCormick/Orgo-Worlds/blob/main/world-packs/ekole-fete-sorciere/README.md), [la vue Web Kidaxion](https://github.com/Rejean-McCormick/Konnaxion/blob/main/frontend/app/kidaxion/page.tsx) et [le journal local de preuves](../../tandem/portfolio_ledger.py).
+
+## Lecture cohérente d'une préparation réutilisée
+
+Chaque préparation conserve une génération distincte sous `.ekole-generations`. Le remplacement de `courant.json` valide ensemble le plan, les cartes et l'éventuel HTML. Depuis Ékole, lire une seule fois la génération et vérifier les empreintes avec le lecteur fourni.
+
+```python
+from pathlib import Path
+import json
+from tools.preparer_mission_collaborative import read_current_bundle
+
+lot = read_current_bundle(Path("preparation-fete"))
+plan = json.loads(lot["plan-enseignant.json"])
+cartes = json.loads(lot[plan["cards_file"]])
+impression = lot[plan["print_file"]] if plan["print_file"] else None
+```
+
+Les trois noms historiques à la racine restent des copies de compatibilité. Une interruption peut y laisser un mélange transitoire. Les nouveaux lecteurs utilisent exclusivement le pointeur. En cas d'erreur de lecture, suspendre la revue et vérifier les fichiers. Ne jamais substituer les copies plates à une génération invalide.
+
+La première réutilisation sauvegarde les anciens fichiers plats complets avant de les remplacer. Elle ne certifie pas leur cohérence antérieure. Relancer la préparation après une interruption pour republier les copies. Si une ancienne préparation interrompue sans marqueur est signalée, conserver le dossier et examiner les sauvegardes avant toute reprise. En l'absence d'une première génération validée, aucun lot n'est disponible.
+
+Le verrou d'écriture concerne les préparateurs locaux. Utiliser un volume local prenant en charge le remplacement atomique. Les anciennes générations, y compris les propositions pseudonymisées, restent privées et soumises aux règles de conservation de l'établissement. Aucune purge automatique. Vérifier avec `python -m unittest discover -s tests -p test_mission_bundle.py`.

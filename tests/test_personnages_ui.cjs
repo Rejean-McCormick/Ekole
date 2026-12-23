@@ -36,8 +36,16 @@ const pose=cat.assets.find(a=>a.id==='compagnon-photographe-pose-reflechir');pos
 api.configure(cat);portrait=api.companion(host,comp,3,'reflechir');assert.equal(portrait.children[1].src,pose.url);
 pose.url='https://external.invalid/image.png';api.configure(cat);portrait=api.companion(host,comp,3,'reflechir');
 assert.equal(portrait.children[1].src,neutral.url,'Une URL externe n’est pas acceptée');
-const app=fs.readFileSync(path.join(root,'site/app.js'),'utf8').replace(/main\(\);\s*$/,'');
+// Le point d’entrée est suivi de commentaires de livraison. Une seule
+// instruction autonome est attendue, sinon la sonde doit échouer.
+const source=fs.readFileSync(path.join(root,'site/app.js'),'utf8');
+const entry=/^main\(\);[ \t]*\r?$/gm;
+assert.equal((source.match(entry)||[]).length,1,'Point d’entrée unique attendu');
+const app=source.replace(entry,'');
+let startCount=0;
+context.fetch=()=>{startCount++;throw new Error('Démarrage inattendu de la page');};
 vm.runInContext(app+`\npack={id:'primaire-qc',personnages_compagnons_actifs:true};COMPAGNON_THEMES=window.EkolePersonnages.catalogue.compagnons;globalThis.check={lireCompagnon,enregistrerCompagnon,demoCompagnonActif};`,context);
+assert.equal(startCount,0,'La sonde ne charge jamais le pack HTTP');
 const check=context.check;
 for(const c of cat.compagnons){check.enregistrerCompagnon(c.id,4);assert.equal(check.lireCompagnon().id,c.id);}
 for(const [alias,current] of Object.entries(cat.anciens_choix)){
@@ -46,4 +54,4 @@ for(const [alias,current] of Object.entries(cat.anciens_choix)){
 context.location.hostname='example.com';assert.equal(check.demoCompagnonActif(),true,'Activation explicite du pack hors localhost');
 vm.runInContext('pack.personnages_compagnons_actifs=false',context);assert.equal(check.demoCompagnonActif(),false);
 api.configure(null);assert.equal(api.catalogue.compagnons.length,0);
-console.log('76 compagnons × 8 poses : repli neutre, URL sûre, choix facultatif en session et activation pack OK.');
+console.log('380 variantes, 3 040 entrées : repli neutre, URL sûre, choix facultatif en session et activation pack OK.');
