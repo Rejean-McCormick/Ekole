@@ -4,6 +4,7 @@ import importlib
 import json
 import secrets
 import sys
+from publications import allowed
 
 
 def load_b2(root):
@@ -19,6 +20,7 @@ class Editorial:
     def __init__(self, root, seeds, pack, store):
         self.root, self.seeds, self.store = root, seeds, store
         self.courses = {course['id']: course for course in pack['cours']}
+        self.pack_release_allowed = allowed(pack)
         self.paths = {path['id']: path for path in pack['parcours']}
         self.grades = {cid: int(path['id'].split('-')[-1]) for path in pack['parcours'] for cid in path['cours_ids']}
         self.b2 = load_b2(root)
@@ -55,10 +57,12 @@ class Editorial:
         with self.store.connect() as db:
             rows = {row['course']: row for row in db.execute(
                 'SELECT course, revision, review IS NOT NULL AS reviewed, publication_revision FROM ekole_lessons')}
+        states = self.publication_states()
         return [{'id': path['id'], 'title': path['titre'], 'courses': [
             {'id': cid, 'title': self.courses[cid]['titre'], 'seeded': cid in self.seeds,
              'draft': cid in rows, 'reviewed': bool(rows[cid]['reviewed']) if cid in rows else False,
              'revision': rows[cid]['revision'] if cid in rows else None,
+             'publication_state': states.get(cid, 'jamais_publie_local_b2'),
              'published': bool(rows[cid]['publication_revision']) if cid in rows else False}
             for cid in path['cours_ids']]} for path in self.paths.values()]
 
@@ -70,6 +74,7 @@ class Editorial:
         return {'revision': row['revision'] if row else None, 'draft': draft,
                 'seeded': cid in self.seeds, 'reviewed': bool(row and row['review']),
                 'published': bool(row and row['publication']),
+                'publication_state': self.publication_state(cid)[0],
                 'stale': draft['source_provenance'] != source['hashes'] or draft['grade'] != source['grade'],
                 'source': {**{key: source['contract'].get(key) for key in
                               ('objectif_observable', 'concepts', 'preuve_attendue')},
@@ -158,6 +163,8 @@ class Editorial:
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             for cid, expected in courses.items():
+                if not self.release_allowed(cid):
+                    raise ValueError('Diffusion de cette leçon non autorisée par le paquet : ' + cid)
                 row = self.row(db, cid)
                 self.expect_revision(row, expected)
                 if not row or not row['review']:
@@ -188,17 +195,82 @@ class Editorial:
             self.event(db, cid, 'withdrawn', row['publication_revision'], {})
         return self.detail(cid)
 
-    def published_ids(self):
+    def release_allowed(self, cid):
+        """An explicit owner denial cannot be overridden by a local B2 review.
+
+        Compatibility: the old JSON views need not have a positive flag.  A
+        malformed or redirected source is not a valid basis for a B2 release.
+        """
+        if (cid not in self.courses or not self.pack_release_allowed
+                or not allowed(self.courses[cid])):
+            return False
+        paths = (self.root / 'cours' / (cid + '.json'),
+                 self.root / 'publications' / 'eleve' / (cid + '.json'))
+        for index, path in enumerate(paths):
+            if index == 1 and not path.exists() and not path.is_symlink():
+                continue
+            try:
+                if (path.is_symlink() or not path.is_file()
+                        or not path.resolve().is_relative_to(self.root.resolve())):
+                    return False
+                document = json.loads(path.read_text(encoding='utf-8-sig'))
+            except (OSError, ValueError):
+                return False
+            if (not isinstance(document, dict) or document.get('id') != cid
+                    or not allowed(document)):
+                return False
+        return True
+
+    # Use the existing release journal as the durable tombstone. Draft and
+    # review events deliberately do not clear a withdrawal, and no source
+    # file or second release database is created.
+    RELEASE_QUERY = """SELECT lesson.course, lesson.publication,
+        (SELECT event FROM ekole_lesson_events
+         WHERE course=lesson.course AND event IN ('published_local','withdrawn')
+         ORDER BY seq DESC LIMIT 1) AS last_release_event
+        FROM ekole_lessons AS lesson"""
+
+    def _publication_decision(self, row):
+        if not row:
+            return 'jamais_publie_local_b2', None
+        if row['last_release_event'] == 'withdrawn':
+            return 'retire_local_b2', None
+        if row['publication'] is None:
+            # A recorded release with no corresponding projection is not a
+            # reason to silently fall back to a different edition.
+            if row['last_release_event'] == 'published_local':
+                return 'indisponible_local_b2', None
+            return 'jamais_publie_local_b2', None
+        if not self.release_allowed(row['course']):
+            return 'retenu_local_b2', None
+        try:
+            data = json.loads(row['publication'])
+        except (ValueError, TypeError):
+            return 'indisponible_local_b2', None
+        if (not isinstance(data, dict) or data.get('id') != row['course']
+                or not isinstance(data.get('modules'), list) or not data['modules']):
+            return 'indisponible_local_b2', None
+        if not allowed(data):
+            return 'retenu_local_b2', None
+        return 'publie_local_b2', data
+
+    def publication_states(self):
+        """Visible B2 decisions only, in a single read of the release journal."""
         with self.store.connect() as db:
-            return {row['course'] for row in db.execute(
-                'SELECT course FROM ekole_lessons WHERE publication IS NOT NULL')}
+            rows = db.execute(self.RELEASE_QUERY).fetchall()
+        return {row['course']: state for row in rows
+                if (state := self._publication_decision(row)[0]) != 'jamais_publie_local_b2'}
+
+    def publication_state(self, cid):
+        with self.store.connect() as db:
+            row = db.execute(self.RELEASE_QUERY + ' WHERE lesson.course=?', (cid,)).fetchone()
+        return self._publication_decision(row)
+
+    def published_ids(self):
+        return {cid for cid, state in self.publication_states().items() if state == 'publie_local_b2'}
 
     def publication(self, cid):
-        with self.store.connect() as db:
-            row = self.row(db, cid)
-        if row and row['publication']:
-            return json.loads(row['publication'])
-        return None
+        return self.publication_state(cid)[1]
 
     def export(self, requested):
         with self.store.connect() as db:
@@ -214,6 +286,8 @@ class Editorial:
                 row = rows.get(cid)
                 if not row:
                     raise ValueError('Leçon sans diffusion locale : ' + cid)
+                if not self.release_allowed(cid):
+                    raise ValueError('Diffusion de cette leçon non autorisée par le paquet : ' + cid)
                 source = self.source(cid)
                 if json.loads(row['publication_source']) != source['hashes']:
                     raise ValueError('Sources de la publication modifiées : ' + cid)

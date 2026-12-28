@@ -13,7 +13,7 @@
   const labelFor=(parent,text,input)=>{const l=make(parent,'label','',text);if(input?.id)l.htmlFor=input.id;return l;};
   const id=()=>crypto.randomUUID?.()||String(Date.now())+String(Math.random()).slice(2);
   const safeId=x=>encodeURIComponent(x);
-  const state={pack:null,cfg:null,course:null,revision:null,section:'text',busy:false,visualsCache:new Map(),albumRows:[],albumSubset:[],albumPage:0,albumGrid:true,albumLoading:false,albumEpoch:0,slotToFocus:''};
+  const state={pack:null,cfg:null,course:null,revision:null,section:'pilotage',busy:false,visualsCache:new Map(),albumRows:[],albumSubset:[],albumPage:0,albumGrid:true,albumLoading:false,albumEpoch:0,slotToFocus:''};
   const setStatus=(message,kind='')=>{const n=$('#status');n.textContent=message;n.dataset.state=kind;};
   async function json(url,options){const response=await fetch(url,{cache:'no-store',credentials:'same-origin',...options});if(!response.ok)throw Error(`HTTP ${response.status} : ${(await response.text()).slice(0,180)}`);return response.json();}
   async function request(url,body,headers={}){if(!state.cfg.edition)throw Error('Atelier en lecture seule. Relancer en mode édition.');return json(url,{method:'POST',headers:{'Content-Type':'application/json','X-Ekole-CSRF':state.cfg.csrf,...headers},body:JSON.stringify(body)});}
@@ -65,7 +65,7 @@
   }
 
   function initTabs(){const tabs=$('.atelier-tabs');if(!tabs)throw Error('Onglets Enseignant absents de la version de base');
-    const all=[['tabText','text'],['tabVisuals','visuals'],['tabStudent','student']];
+    const all=[['tabPilotage','pilotage'],['tabText','text'],['tabVisuals','visuals'],['tabStudent','student']];
     for(const [id,value] of all){const b=$('#'+id);if(!b)throw Error('Onglet requis manquant : '+id);b.onclick=()=>{state.section=value;render();};}
     const album=make(tabs,'button','','Album des images');album.id='tabAlbum';album.type='button';album.onclick=()=>{state.section='album';render();};
     for(const [id,label,visible] of [['univers','Univers de la classe',state.cfg.univers],
@@ -86,11 +86,10 @@
     $('#publicHome').href='http://127.0.0.1:'+state.cfg.port_public+'/eleve/';
     document.title=state.pack.nom+' — Atelier Enseignant B3';
     initTabs();
-    if(state.cfg.univers)state.section='univers';
     if(state.cfg.banques_questions&&new URLSearchParams(location.search).has('banque_role'))state.section='banks';
     for(const c of [...state.pack.cours].sort((a,b)=>(a.discipline||'').localeCompare(b.discipline||'','fr')||a.titre.localeCompare(b.titre,'fr'))){const o=make($('#cours'),'option','',(c.discipline||'Cours')+' · '+c.titre);o.value=c.id;}
     $('#cours').addEventListener('change',()=>{
-      if(state.section==='univers')state.section='text';
+      if(['univers','pilotage'].includes(state.section))state.section='text';
       loadCourse();
     });
     setStatus(`${state.pack.cours.length} cours · ${state.cfg.edition?'Édition locale active':'Lecture seule'} · Publication distincte pour l’élève`);
@@ -111,8 +110,9 @@
   }
   async function selectCourse(cid,section='visuals',slot=''){if($('#cours').value!==cid){$('#cours').value=cid;await loadCourse();}state.section=section;state.slotToFocus=slot;await render();}
   let renderRevision=0;
-  async function render(){const revision=++renderRevision;const root=clear();for(const [id,value] of [['tabText','text'],['tabVisuals','visuals'],['tabStudent','student'],['tabAlbum','album'],['tab-scenarios','scenarios'],['tab-attempts','attempts'],['tab-coverage','coverage'],['tab-banks','banks'],['tab-lessons','lessons'],['tab-univers','univers'],['tab-kolor','kolor']]){$('#'+id)?.setAttribute('aria-current',state.section===value?'page':'false');}
-    try{if(state.section==='univers')await window.EkoleUniversEnseignant(root,{make,button,json,cfg:state.cfg,isCurrent:()=>revision===renderRevision});
+  async function render(){const revision=++renderRevision;const root=clear();for(const [id,value] of [['tabPilotage','pilotage'],['tabText','text'],['tabVisuals','visuals'],['tabStudent','student'],['tabAlbum','album'],['tab-scenarios','scenarios'],['tab-attempts','attempts'],['tab-coverage','coverage'],['tab-banks','banks'],['tab-lessons','lessons'],['tab-univers','univers'],['tab-kolor','kolor']]){$('#'+id)?.setAttribute('aria-current',state.section===value?'page':'false');}
+    try{if(state.section==='pilotage')await window.EkolePilotage(root,{make,button,json,cfg:state.cfg,pack:state.pack,selectCourse,isCurrent:()=>revision===renderRevision,navigate:section=>{state.section=section;return render();}});
+      else if(state.section==='univers')await window.EkoleUniversEnseignant(root,{make,button,json,cfg:state.cfg,isCurrent:()=>revision===renderRevision});
       else if(state.section==='kolor')await window.EkoleKolorEnseignant(root,{make,button,json,cfg:state.cfg,isCurrent:()=>revision===renderRevision});
       else if(state.section==='lessons')await window.EkoleLeconsLocales(root,{make,button,json,cfg:state.cfg,courseId:state.course?.id,renderMarkdown});
       else if(['scenarios','attempts','coverage','banks'].includes(state.section))
@@ -158,12 +158,17 @@
     const draft=await json(url+'.json');
     if(!sameCourse(cid)||epoch!==renderRevision)return;
     const modules=draft.modules||[];
-    note(root,draft._published_exists?'Une version Élève est publiée. Les modifications ci-dessous restent privées jusqu’à approbation.':'Aucune version Élève publiée pour ce cours.','b3-notice');
+    note(root,draft._publication_state==='pilote_legacy'?'Ancien pilote disponible localement, non validé.':draft._published_exists?'Une version Élève est visible localement. Les modifications ci-dessous restent privées jusqu’à approbation.':'Aucune version Élève visible pour ce cours.','b3-notice');
     const href=make(root,'a','b3-open-child','Voir la leçon dans l’espace Élève ↗');href.href='http://127.0.0.1:'+state.cfg.port_public+'/eleve/?cours='+safeId(state.course.id);href.target='_blank';href.rel='noopener noreferrer';
     if(state.cfg.cours_activites_locales?.includes(state.course.id)){
       const activity=make(root,'a','b3-open-child','Voir l’activité pilote ↗');
       activity.href=href.href+'&vue=activite';activity.target='_blank';activity.rel='noopener noreferrer';
       note(root,'L’activité pilote est générée à partir de son propre Kristal local. Les champs ci-dessous modifient la leçon Élève existante.','b3-notice');
+    }
+    if(draft._authority==='b2'||state.cfg.lecons_locales){
+      note(root,'La diffusion de ce cours est gérée par les Leçons structurées. Cette ancienne vue JSON ne constitue pas un second circuit de publication.','b3-notice');
+      button(root,'Ouvrir les Leçons structurées',()=>{state.section='lessons';return render();},'b3-primary');
+      return;
     }
     const input=[];
     for(const [i,m] of modules.entries()){const card=make(root,'section','b3-child-card');make(card,'h3','',`Étape ${i+1}`);

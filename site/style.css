@@ -172,3 +172,10 @@ footer{border-top-color:var(--brand-line);color:var(--brand-muted)}
 
 .brand .brand-home{color:inherit;text-decoration:none}
 .brand .brand-home:hover strong{text-decoration:underline}
+
+/* Live graph map: public metadata only, all paths and accessible filters. */
+.graph-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));align-items:center;gap:12px;padding:16px;background:var(--brand-soft);border:1px solid var(--brand-border);border-radius:12px;margin:14px 0}
+.graph-options input[type=search],.graph-options select{width:100%;min-width:0}
+.graph-checkbox{display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:650}
+.graph-checkbox input{width:auto;min-width:auto}
+.graph-results .relation-card .hint{margin:.2rem 0 .6rem}

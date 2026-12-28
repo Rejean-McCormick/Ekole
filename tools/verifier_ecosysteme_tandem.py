@@ -21,7 +21,7 @@ UUIDS = {
 }
 
 
-def locate(workspace: Path | None) -> dict[str, Path]:
+def locate(workspace: Path | None, repo_overrides=None) -> dict[str, Path]:
     if workspace:
         home = workspace.resolve()
         repos = {name: home / name for name in (
@@ -37,14 +37,17 @@ def locate(workspace: Path | None) -> dict[str, Path]:
         # Le snapshot Akor comporte le dépôt Python sous Akor/Akor.
         if (repos['Akor']/'Akor/src/akor').is_dir():
             repos['Akor'] = repos['Akor']/'Akor'
+    for name,path in (repo_overrides or {}).items():
+        if name not in repos: raise ValueError(f'Depot non reconnu : {name}')
+        repos[name] = Path(path).resolve()
     for name, path in repos.items():
         if not path.is_dir():
             raise RuntimeError(f'Depot requis absent : {name} ({path})')
     return repos
 
 
-def run(workspace: Path | None = None) -> dict:
-    repos = locate(workspace)
+def run(workspace: Path | None = None, repo_overrides=None) -> dict:
+    repos = locate(workspace, repo_overrides)
     for src in (repos['Kontexte']/'src',repos['Akor']/'src',repos['Kompose']/'src'):
         sys.path.insert(0,str(src))
     from kontexte.cli import read_all
@@ -130,10 +133,16 @@ def run(workspace: Path | None = None) -> dict:
 def main(argv=None) -> int:
     p=argparse.ArgumentParser(description='Conformite hors ligne des contrats Tandem (sans ecriture Orgo)')
     p.add_argument('--workspace',type=Path,help='Dossier contenant les repos extraits a plat (test hors Windows)')
+    p.add_argument('--repo',action='append',default=[],help='Chemin propriétaire explicite NOM=CHEMIN (répétable)')
     p.add_argument('--out',type=Path,help='Rapport JSON (aucune donnee personnelle)')
     args=p.parse_args(argv)
     try:
-        result=run(args.workspace)
+        explicit={}
+        for item in args.repo:
+            name,sep,path=item.partition('=')
+            if not sep or not path or name in explicit: raise ValueError('--repo NOM=CHEMIN unique attendu')
+            explicit[name]=Path(path)
+        result=run(args.workspace,explicit)
         report=json.dumps(result,indent=2,ensure_ascii=False)+'\n'
         if args.out:
             args.out.parent.mkdir(parents=True,exist_ok=True)

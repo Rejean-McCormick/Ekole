@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import publications
 from launcher import Environment, create_handler
+from lecons_locales import Editorial
 
 
 class EditorTests(unittest.TestCase):
@@ -121,18 +122,53 @@ class EditorTests(unittest.TestCase):
         self.assertTrue(available())
 
     def test_structured_lesson_published_then_withdrawn(self):
-        released = {'demo'}
-        editorial = SimpleNamespace(published_ids=lambda: released,
-                                    publication=lambda cid: self.course if cid in released else None)
+        legacy = {**self.course, 'statut_publication':'pilote_non_valide'}
+        self.publication.write_text(json.dumps(legacy), encoding='utf8')
+        original = self.publication.read_bytes()
+        state = {}
+        editorial = SimpleNamespace(publication_states=lambda:state,
+                                    publication_state=lambda cid:(state.get(cid, 'jamais_publie_local_b2'),
+                                        self.course if state.get(cid) == 'publie_local_b2' else None))
         self.env.activity_catalogue = SimpleNamespace(
             editorial=editorial, univers=None, kolor=None, banks=None, worlds=None, portal={},
             role_paths=None, activities={}, activity_themes={}, notions={}, explorer=None)
-        for expected in (True, False):
-            self.assertEqual(self.call('/api/pack.json')[1]['cours'][0]['publication_eleve'], expected)
+        for decision, expected, label in (
+            (None, True, 'pilote_legacy'),
+            ('publie_local_b2', True, 'publie_local_b2'),
+            ('retire_local_b2', False, 'retire_local_b2'),
+            ('retenu_local_b2', False, 'retenu_local_b2'),
+            ('indisponible_local_b2', False, 'indisponible_local_b2'),
+            ('publie_local_b2', True, 'publie_local_b2'),
+        ):
+            state.clear()
+            if decision:
+                state['demo'] = decision
+            entry = self.call('/api/pack.json')[1]['cours'][0]
+            self.assertEqual(entry['publication_eleve'], expected)
+            self.assertEqual(entry['etat_publication_eleve'], label)
             coverage = self.call('/api/activites-locales/couverture.json', teacher=True)[1]
             self.assertEqual(coverage[0]['lecon_eleve'], expected)
+            self.assertEqual(coverage[0]['etat_publication_eleve'], label)
             self.assertEqual(bool(self.env.student_course('demo')['modules']), expected)
-            released.clear()
+            self.assertEqual(self.call('/api/brouillon-eleve/demo.json', teacher=True)[1]['_authority'], 'b2')
+            self.assertEqual(self.call('/api/brouillon-eleve/demo.json', teacher=True)[1]['_published_exists'], expected)
+        self.assertEqual(self.publish(self.save('Brouillon historique'))[0], 409)
+        self.assertEqual(self.publication.read_bytes(), original)
+
+    def test_explicit_owner_denial_blocks_b2_release(self):
+        editorial = object.__new__(Editorial)
+        editorial.root, editorial.courses = self.root, self.env.by_id
+        editorial.pack_release_allowed = True
+        self.assertTrue(editorial.release_allowed('demo'))
+        for flag in ('publication_eleve', 'publication_autorisee'):
+            for path in (self.publication, self.root/'cours/demo.json'):
+                with self.subTest(flag=flag, source=path.name):
+                    path.write_text(json.dumps({**self.course, flag:False}), encoding='utf8')
+                    self.assertFalse(editorial.release_allowed('demo'))
+                    path.write_text(json.dumps(self.course), encoding='utf8')
+                    self.assertTrue(editorial.release_allowed('demo'))
+        editorial.pack_release_allowed = False
+        self.assertFalse(editorial.release_allowed('demo'))
 
     def test_sibling_content_catalogues_when_available(self):
         base = Path(__file__).resolve().parents[2]

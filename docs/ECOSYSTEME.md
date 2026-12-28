@@ -14,7 +14,7 @@ Pour vous repérer dans l’ensemble de kOA, consultez [la documentation kOA Dig
 | Chercher une situation ou préparer une aventure | [Banque PRF-22](PRF22_BANQUE_REPO.md) pour les propositions en atelier enseignant. [Kontexte](https://github.com/Rejean-McCormick/Kontexte/blob/main/README.md) pour les trames, missions et personnages-métiers. [Architecture collaborative](architecture-collaborative/00_LIRE_EN_PREMIER.md) pour le trajet de classe. |
 | Préparer une évaluation ou un portfolio | [Preuves, évaluations et portfolios](architecture-collaborative/05_PREUVES_EVALUATIONS_PORTFOLIOS.md) pour passer d’une tentative ou d’une observation à une revue enseignante et, si autorisé, à une sélection pour le portfolio. |
 | Illustrer un cours, explorer ses concepts ou en faire une page | Voir [le guide auteur et publication](AUTEUR_ET_PUBLICATION.md). |
-| Imprimer un calendrier familial | [Kalendar](https://github.com/Rejean-McCormick/Ekole-Kalendar/blob/main/README.md) permet de choisir un calendrier scolaire, d’ajouter des horaires et d’imprimer. Il fonctionne indépendamment des comptes et du suivi d’Ékole. |
+| Imprimer un calendrier familial | [Kalendar](https://github.com/Rejean-McCormick/Ekole-Kalendar/blob/main/README.md) permet de choisir un calendrier scolaire, d’ajouter des horaires et d’imprimer. Il fonctionne indépendamment des comptes et du suivi d’Ékole ; son stockage et ses sauvegardes familiales restent locaux. |
 
 Le moteur charge le pack sélectionné via `pack.json`. Pour réviser une leçon, partez des sources et des règles éditoriales du pack. Les projections destinées à l’élève sont produites à partir de ces sources. L’état candidat d’un cours, sa disponibilité dans le portail local et son autorisation de diffusion sont trois informations distinctes.
 
@@ -63,3 +63,9 @@ Suivez [le démarrage](DEMARRAGE.md), [la conception et la publication](AUTEUR_E
 <!-- ekole-media-map-20261214:begin -->
 > **Médias, thèmes et composition statique (2026-12-14).** Avant tout diagnostic de médias manquants, distinguer les slots déclarés, les lots de production, les variantes du portail et les fichiers approuvés. Consulter [Médias, thèmes et composition statique](MEDIAS_ET_COMPOSITION_STATIQUE.md). Cette note complète les contrats existants sans changer les autorisations.
 <!-- ekole-media-map-20261214:end -->
+
+## Qualification des liens locaux (reprise du 27 décembre 2026)
+
+Le snapshot Wormhole contient le catalogue des deux packs et des scénarios de navigation de démonstration (`data/packs.json`, `ui/routes.js`, `wayfinder.test.js`). Ce catalogue n’est pas une découverte des services effectivement démarrés. Les lanceurs propriétaires et les vérifications du [guide de démarrage](DEMARRAGE.md) restent l’autorité pour les ports. Un raccord Wormhole vers les routes réelles doit vérifier le profil, l’audience et la disponibilité locale ; aucun accès élève ou enseignant ne doit être accordé par le simple fait d'un lien de navigation.
+
+Kalendar possède déjà un lien de retour vers Wormhole (`index.html`, boucle locale port 47653). Aucune destination Kalendar n’est présente dans le snapshot Wormhole examiné. Avant de déclarer ce trajet en service, le propriétaire doit choisir l’origine stable de Kalendar (fichier local ou serveur local), confirmer la route et tester l’aller-retour avec des données fictives. Une URL de navigation vers Kalendar ne doit contenir aucune configuration familiale, aucun identifiant élève et aucun ticket éditeur. Il n’y a pas de synchronisation à ajouter entre Kalendar et Ékole.

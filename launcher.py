@@ -21,6 +21,7 @@ import time
 import urllib.parse
 import webbrowser
 import visuals
+import graphe_local
 import visuels_themes
 import personnages
 import publications
@@ -125,20 +126,65 @@ class Environment:
         if cid not in self.by_id: return None
         editorial = self.activity_catalogue.editorial if self.activity_catalogue else None
         if editorial:
-            local = editorial.publication(cid)
-            if local:
+            state, local = editorial.publication_state(cid)
+            if state == 'publie_local_b2':
                 return local
+            if state != 'jamais_publie_local_b2':
+                # A withdrawn or blocked local release must not silently
+                # re-expose a historical file through the compatibility path.
+                messages = {
+                    'retire_local_b2': 'Cette leçon a été retirée de la diffusion locale.',
+                    'retenu_local_b2': 'Cette leçon reste réservée à la revue enseignante.',
+                }
+                return {'id':cid, 'titre':self.by_id[cid]['titre'], 'statut_publication':state,
+                        'modules':[], 'message':messages.get(state, 'Cette leçon est indisponible.')}
         return self._pack_student_course(cid)
 
-    def student_available(self, cid, local_ids):
-        # The structured lesson publisher supplies its released IDs in one query.
-        if cid in local_ids:
-            return True
+    def student_status(self, cid, local_states):
+        """Availability is a local projection state, not approval or mastery."""
+        if cid in local_states:
+            state = local_states[cid]
+            return state == 'publie_local_b2', state
         try:
-            return bool(self._pack_student_course(cid).get('modules'))
+            data = self._pack_student_course(cid)
+            if not data.get('modules'):
+                return False, 'en_preparation'
+            if data.get('statut_publication') in ('pilote_non_valide', 'pilote_a_valider'):
+                return True, 'pilote_legacy'
+            return True, 'publication_fichier_locale'
         except (OSError, ValueError):
             # A malformed file cannot make the rest of the catalogue disappear.
+            return False, 'indisponible'
+
+    def student_available(self, cid, local_states):
+        return self.student_status(cid, local_states)[0]
+
+    def student_media_allowed(self, cid):
+        # Slot/theme authorization is separate from the lesson's body approval,
+        # but cannot bypass an explicit owner denial or a withdrawn/blocked B2 release.
+        if cid not in self.by_id or not publications.allowed(self.pack) or not publications.allowed(self.by_id[cid]):
             return False
+        editorial = self.activity_catalogue.editorial if self.activity_catalogue else None
+        if editorial:
+            state, _ = editorial.publication_state(cid)
+            if state not in ('publie_local_b2', 'jamais_publie_local_b2'):
+                return False
+        source = self.course_path(cid)
+        if source is None:
+            return False
+        try:
+            view = self.content / 'publications' / 'eleve' / (cid + '.json')
+            for index, p in enumerate((source, view)):
+                if index and not p.exists() and not p.is_symlink():
+                    continue
+                if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(self.content.resolve()):
+                    return False
+                doc = json.loads(p.read_text(encoding='utf-8-sig'))
+                if not isinstance(doc, dict) or doc.get('id') != cid or not publications.allowed(doc):
+                    return False
+        except (ValueError, OSError):
+            return False
+        return True
 
     def _pack_student_course(self, cid):
         # Pour les paquets à vues séparées, le portail ne lit jamais le dossier expert.
@@ -321,6 +367,15 @@ def create_handler(env: Environment, teacher: bool = False):
                 return self.respond(404, b'Illustration de personnage indisponible')
             # Inventaire visuel : prompts et images brutes sont réservés à l'enseignant.
             image_theme = urllib.parse.parse_qs(u.query).get('theme', [''])[0]
+            # Reject direct asset requests on owner-denied or B2 withdrawn courses,
+            # even if the raster already exists in a theme publication directory.
+            media_course = re.fullmatch(r'/api/(?:visuels(?:-themes)?/([A-Za-z0-9_-]{1,80})\.json|media/([A-Za-z0-9_-]{1,80})/[A-Za-z0-9_-]{1,40})', route)
+            if not teacher and media_course:
+                try:
+                    if not env.student_media_allowed(media_course[1] or media_course[2]):
+                        return self.respond(404, b'Visuels indisponibles')
+                except sqlite3.Error:
+                    return self.json(503, {'error': 'Stockage local indisponible'})
             # Iconik : ne lister que les variantes déjà intégrées au pack.
             themed = re.fullmatch(r'/api/visuels-themes/([A-Za-z0-9_-]{1,80})\.json', route)
             if themed:
@@ -363,7 +418,24 @@ def create_handler(env: Environment, teacher: bool = False):
                 except (OSError,ValueError):return self.respond(404,b'Image invalide')
             # Adaptateurs de ressources, en lecture seule, définis par le dépôt de contenu.
             # Aucun chemin de fichier arbitraire ni répertoire historique n'est exposé.
-            if route in ('/api/integrations/spek.json', '/api/integrations/graphe.json', '/api/integrations/activites.json'):
+            if route in ('/api/integrations/graphe.json', '/api/integrations/graphe-prive.json',
+                         '/api/integrations/navigation.json'):
+                if env.content is None or (not teacher and route != '/api/integrations/graphe.json'):
+                    return self.respond(404, b'Integration indisponible')
+                try:
+                    if route == '/api/integrations/navigation.json':
+                        return self.json(200, graphe_local.navigation_inventory(
+                            env.pack, graphe_local.sibling_wormhole(env.content)))
+                    local_states = editorial.publication_states() if editorial else {}
+                    statuses = {cid: env.student_status(cid, local_states) for cid in env.by_id}
+                    projection = (graphe_local.teacher_projection if route == '/api/integrations/graphe-prive.json'
+                                  else graphe_local.public_projection)
+                    return self.json(200, projection(env.content, env.pack, statuses))
+                except sqlite3.Error:
+                    return self.json(503, {'error': 'Stockage local indisponible'})
+                except (OSError, ValueError, KeyError, TypeError):
+                    return self.json(422, {'error': 'Source du graphe ou du catalogue invalide'})
+            if route in ('/api/integrations/spek.json', '/api/integrations/activites.json'):
                 if env.content is None:
                     return self.respond(404, b'Integration indisponible')
                 filename = route.rsplit('/', 1)[-1]
@@ -477,12 +549,18 @@ def create_handler(env: Environment, teacher: bool = False):
                 if catalog.worlds:
                     for world in catalog.worlds.catalogue:
                         worlds.setdefault(world['kristal_id'], []).append(world['id'])
-                published = editorial.published_ids() if editorial else set()
-                return self.json(200, [{
-                    'id': cid, 'titre': course['titre'], 'discipline': course.get('discipline', ''),
-                    'lecon_eleve': env.student_available(cid, published),
-                    'activites': activities.get(cid, []), 'variantes': variants.get(cid, []), 'micro_mondes': worlds.get(cid, []),
-                } for cid, course in env.by_id.items()])
+                try:
+                    local_states = editorial.publication_states() if editorial else {}
+                    rows = []
+                    for cid, course in env.by_id.items():
+                        available, state = env.student_status(cid, local_states)
+                        rows.append({'id': cid, 'titre': course['titre'], 'discipline': course.get('discipline', ''),
+                                     'lecon_eleve': available, 'etat_publication_eleve': state,
+                                     'activites': activities.get(cid, []), 'variantes': variants.get(cid, []),
+                                     'micro_mondes': worlds.get(cid, [])})
+                    return self.json(200, rows)
+                except sqlite3.Error:
+                    return self.json(503, {'error': 'Stockage local indisponible'})
             if teacher and editorial:
                 try:
                     if route == '/api/lecons-locales.json':
@@ -517,11 +595,20 @@ def create_handler(env: Environment, teacher: bool = False):
                     return self.json(503, {'error': 'Stockage local indisponible'})
             if route == '/api/pack.json':
                 if teacher: return self.json(200,env.pack)
-                published = editorial.published_ids() if editorial else set()
+                try:
+                    local_states = editorial.publication_states() if editorial else {}
+                except sqlite3.Error:
+                    # Do not fall back to historical files just because a
+                    # catalogue with local release decisions is unavailable.
+                    return self.json(503, {'error': 'Stockage local indisponible'})
                 public=dict(env.pack)
-                public['cours']=[{**{k:v for k,v in c.items() if k in ('id','titre','discipline','objectif','statut','fichier','prerequis')},
-                                   'publication_eleve': env.student_available(c['id'], published)}
-                                  for c in env.pack['cours']]
+                public['cours']=[]
+                for c in env.pack['cours']:
+                    available, state = env.student_status(c['id'], local_states)
+                    public['cours'].append({
+                        **{k:v for k,v in c.items() if k in ('id','titre','discipline','objectif','statut','fichier','prerequis')},
+                        'publication_eleve': available, 'etat_publication_eleve': state,
+                    })
                 if univers:
                     public['univers_classe'] = True
                 if env.activity_catalogue and env.activity_catalogue.portal:
@@ -555,7 +642,9 @@ def create_handler(env: Environment, teacher: bool = False):
                 if p is None:return self.respond(404,b'Cours inconnu')
                 try:
                     draft=publications.draft_read(env.content,cid,json.loads(p.read_text(encoding='utf-8-sig')))
-                    draft['_published_exists']=env.student_available(cid, editorial.published_ids() if editorial else set())
+                    local_states = editorial.publication_states() if editorial else {}
+                    draft['_published_exists'], draft['_publication_state'] = env.student_status(cid, local_states)
+                    draft['_authority'] = 'b2' if editorial else 'legacy_json'
                     return self.json(200,draft)
                 except (ValueError,OSError,sqlite3.Error):return self.respond(500,b'Brouillon invalide')
             student_preview=re.fullmatch(r'/api/publication-eleve/([A-Za-z0-9_-]{1,80})\.json',route)
@@ -809,6 +898,8 @@ def create_handler(env: Environment, teacher: bool = False):
                 cid=(draft_post or draft_publish)[1]
                 p=env.course_path(cid)
                 if p is None:return self.respond(404,b'Cours inconnu')
+                if draft_publish and editorial:
+                    return self.respond(409, 'La diffusion est gérée par les leçons structurées de ce catalogue.'.encode('utf8'))
                 n=self.headers.get('Content-Length','')
                 if not n.isascii() or not n.isdigit() or int(n)>500000:return self.respond(413,b'Taille de fichier invalide')
                 if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.respond(415,b'JSON attendu')

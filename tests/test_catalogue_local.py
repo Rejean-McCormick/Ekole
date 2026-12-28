@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
@@ -280,3 +281,64 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(result, env.activity_catalogue.editorial.export([first_id])[first_id][0])
         act('withdraw', {'course': first_id, 'revision': first['revision'], 'confirmed': True})
         self.assertEqual(get_json(pupil, '/api/cours/' + first_id + '.json')['modules'], [])
+
+        # An existing file pilot is a valid compatibility view until B2 makes
+        # a release decision. Its bytes are never modified by these commands.
+        pilot_id = 'qc-pri-fr-006'
+        pilot_route = '/api/cours/' + pilot_id + '.json'
+        legacy_path = env.content / 'publications' / 'eleve' / (pilot_id + '.json')
+        legacy_before = legacy_path.read_bytes()
+        self.assertEqual(get_json(pupil, pilot_route), json.loads(legacy_before))
+        def state():
+            return next(row for row in get_json(pupil, '/api/pack.json')['cours'] if row['id'] == pilot_id)
+        self.assertEqual(state()['etat_publication_eleve'], 'pilote_legacy')
+        pilot = lesson(pilot_id)
+        self.assertEqual(pilot['publication_state'], 'jamais_publie_local_b2')
+        self.assertEqual(get_json(teacher, '/api/brouillon-eleve/' + pilot_id + '.json', browser.open)['_authority'], 'b2')
+        with self.assertRaises(HTTPError) as refused:
+            post(teacher, '/api/brouillon-eleve/' + pilot_id + '/publier',
+                 {'_revision': 'a' * 64}, browser.open, env.csrf)
+        self.assertEqual(refused.exception.code, 409)
+        act('review', {'course': pilot_id, 'revision': pilot['revision'],
+                       'reviewer': 'Fixture de test', 'confirmed': True})
+        act('publish', {'confirmed': True, 'courses': {pilot_id: pilot['revision']}})
+        released = get_json(pupil, pilot_route)
+        self.assertEqual(released, editorial.export([pilot_id])[pilot_id][0])
+        self.assertTrue(state()['publication_eleve'])
+        self.assertEqual(state()['etat_publication_eleve'], 'publie_local_b2')
+
+        # An owner restriction takes precedence even after a successful B2
+        # release; it must not trigger a fallback to the historical pilot.
+        with patch.object(editorial, 'release_allowed', return_value=False):
+            self.assertFalse(state()['publication_eleve'])
+            self.assertEqual(state()['etat_publication_eleve'], 'retenu_local_b2')
+            self.assertEqual(get_json(pupil, pilot_route)['modules'], [])
+            with self.assertRaises(ValueError):
+                editorial.export([pilot_id])
+            with self.assertRaises(HTTPError) as refused:
+                act('publish', {'confirmed': True, 'courses': {pilot_id: pilot['revision']}})
+            self.assertEqual(refused.exception.code, 422)
+
+        act('withdraw', {'course': pilot_id, 'revision': pilot['revision'], 'confirmed': True})
+        self.assertEqual(get_json(pupil, pilot_route)['modules'], [])
+        self.assertEqual(state()['etat_publication_eleve'], 'retire_local_b2')
+        self.assertFalse(state()['publication_eleve'])
+        # New Editorial instance over the same persisted store: withdrawal
+        # remains effective while a draft is edited, until another review and
+        # publication explicitly replace it.
+        env.activity_catalogue.editorial = type(editorial)(editorial.root, editorial.seeds, env.pack, editorial.store)
+        self.assertEqual(get_json(pupil, pilot_route)['statut_publication'], 'retire_local_b2')
+        revised_pilot = act('save', {'course':pilot_id, 'revision':pilot['revision'],
+                                     'modules':pilot['draft']['modules']})
+        self.assertEqual(state()['etat_publication_eleve'], 'retire_local_b2')
+        self.assertEqual(get_json(pupil, pilot_route)['modules'], [])
+        with self.assertRaises(HTTPError) as refused:
+            act('publish', {'confirmed':True, 'courses':{pilot_id:revised_pilot['revision']}})
+        self.assertEqual(refused.exception.code, 422)
+        act('review', {'course':pilot_id, 'revision':revised_pilot['revision'],
+                       'reviewer':'Fixture de test', 'confirmed':True})
+        act('publish', {'confirmed':True, 'courses':{pilot_id:revised_pilot['revision']}})
+        self.assertTrue(state()['publication_eleve'])
+        self.assertEqual(state()['etat_publication_eleve'], 'publie_local_b2')
+        self.assertEqual(get_json(pupil, pilot_route)['modules'], released['modules'])
+        self.assertEqual(legacy_path.read_bytes(), legacy_before)

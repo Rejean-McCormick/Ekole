@@ -118,9 +118,19 @@ function crumb(host,parts){const nav=add(host,'nav','breadcrumbs');nav.setAttrib
 function pill(host,title){add(host,'span','chip',title);}
 function heading(host,title,lead='',eyebrow=''){if(eyebrow)add(host,'p','eyebrow',eyebrow);add(host,'h1','page-heading',title);if(lead)add(host,'p','intro',lead);}
 function buttonlink(host,label,params,cls='button-link'){return a(host,label,params,cls);}
+function coursePublicationLabel(c,compact=false){
+ const state=c.etat_publication_eleve;
+ if(state==='retire_local_b2')return compact?'Leçon retirée →':'Leçon retirée de la diffusion locale';
+ if(state==='retenu_local_b2')return compact?'Leçon réservée à la revue →':'Leçon réservée à la revue enseignante';
+ if(state==='indisponible_local_b2'||state==='indisponible')return compact?'Leçon indisponible →':'Leçon momentanément indisponible';
+ if(state==='publie_local_b2')return compact?'Découvrir la leçon relue →':'Leçon relue et diffusée localement · À vérifier avec un enseignant';
+ return c.publication_eleve
+  ?(compact?'Découvrir la leçon →':state==='publication_fichier_locale'?'Leçon disponible localement · À vérifier avec un enseignant':'Leçon pilote · À vérifier avec un enseignant')
+  :(compact?'Leçon élève en préparation →':'Leçon élève en préparation');
+}
 function card(host,c,retour=''){
  const x=a(host,'',ctxLink(c.id,retour),'card');const meta=add(x,'div','card-meta');pill(meta,c.discipline);
- add(x,'strong','card-title',c.titre);add(x,'p','card-description',c.objectif||'Objectif à préciser');add(x,'span','card-next',c.publication_eleve?'Découvrir la leçon →':'Leçon élève en préparation →');
+ add(x,'strong','card-title',c.titre);add(x,'p','card-description',c.objectif||'Objectif à préciser');add(x,'span','card-next',coursePublicationLabel(c,true));
  return x;
 }
 function grouping(ids){const by=new Map();for(const id of ids){const c=courses.get(id);if(!c)continue;const k=c.discipline||'Autres';if(!by.has(k))by.set(k,[]);by.get(k).push(c);}return [...by.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr'));}
@@ -201,7 +211,7 @@ function pathPage(root,p){
  crumb(root,[{text:'Accueil',url:'./'},{text:p.titre}]);
  heading(root,p.titre,`${p.cours_ids.length} cours · Choisis une matière, puis une notion.`,'Mon parcours');
  presenterCompagnon(root,'Je t’accompagne pendant ce parcours.','presenter');
- if(p.id===pack.parcours_mis_en_avant){const actions=add(root,'div','quick-actions');buttonlink(actions,'Explorer les fiches Spek',{parcours:p.id,vue:'spek'},'button-link');buttonlink(actions,'Carte des connaissances',{parcours:p.id,vue:'carte'},'button-link');}
+ if(p.id===pack.parcours_mis_en_avant||graph){const actions=add(root,'div','quick-actions');if(p.id===pack.parcours_mis_en_avant)buttonlink(actions,'Explorer les fiches Spek',{parcours:p.id,vue:'spek'},'button-link');if(graph)buttonlink(actions,'Carte des connaissances',{parcours:p.id,vue:'carte'},'button-link');}
  const q=current(),v=q.get('vue');if(v==='spek'){renderSpek(root,p);return;}if(v==='carte'){renderGraph(root,null,p.id);return;}
  const featured=(p.cours_ids.length>0&&p.id===pack.parcours_mis_en_avant?(pack.cours_a_decouvrir||[]).filter(id=>p.cours_ids.includes(id)):[]);
  if(featured.length){const section=add(root,'section','featured-lessons');add(section,'h2','section-title','Trois notions pour commencer');
@@ -289,7 +299,7 @@ async function detail(root,c){
  presenterCompagnon(root,mode==='pratique'?'Observe les indices et essaie par toi-même.':'Découvrons cette notion ensemble.','expliquer');
  const themed=await universeForCourse(root,c,retour);
  if(themed)c={...c,activite_locale:true,activites_locales:[themed,...(c.activites_locales||[])]};
- const status=add(root,'div','course-status');add(status,'span','small-note',c.publication_eleve?'Leçon pilote · À vérifier avec un enseignant':'Leçon élève en préparation');
+ const status=add(root,'div','course-status');const statusLabel=add(status,'span','small-note',coursePublicationLabel(c));
  const tabs=add(root,'nav','course-tabs');tabs.setAttribute('aria-label','Explorer la notion');
  if(c.fiche_decouverte){
   const discovery=add(tabs,'a','tab','Fiche de découverte');
@@ -303,7 +313,7 @@ async function detail(root,c){
   const practice=add(tabs,'a','tab','Micro-mondes');
   practice.href='/eleve/mondes-v12/?'+new URLSearchParams({cours:c.id});
  }
- [['lecon','La leçon'],...(activities?.activites?.some(x=>x.cours_id===c.id)?[['pratique','Je pratique']]:[]),...(c.activite_locale?[['activite','Activité pilote']]:[]),['spek','Fiches Spek'],['carte','Carte des liens']].forEach(([k,label])=>{const x=a(tabs,label,ctxLink(c.id,retour,k==='lecon'?{}:{vue:k}),'tab'+((mode||'lecon')===k?' selected':''));if((mode||'lecon')===k)x.setAttribute('aria-current','page');});
+ [['lecon','La leçon'],...(activities?.activites?.some(x=>x.cours_id===c.id)?[['pratique','Je pratique']]:[]),...(c.activite_locale?[['activite','Activité pilote']]:[]),['spek','Fiches Spek'],...(graph?[['carte','Carte des liens']]:[])].forEach(([k,label])=>{const x=a(tabs,label,ctxLink(c.id,retour,k==='lecon'?{}:{vue:k}),'tab'+((mode||'lecon')===k?' selected':''));if((mode||'lecon')===k)x.setAttribute('aria-current','page');});
  if(mode==='banque'&&(openBank||savedBank)){renderReviewedBank(root,c,openBank);return;}
  if(mode==='activite'&&c.activite_locale){await renderLocalActivity(root,c,retour);return;}
  if(mode==='pratique'){renderPractice(root,c);return;}if(mode==='spek'){renderSpek(root,group||null,c.id);return;}if(mode==='carte'){renderGraph(root,c.id,retour);return;}
@@ -311,6 +321,7 @@ async function detail(root,c){
  let data;try{data=await fetchJson('/api/cours/'+encodeURIComponent(c.id)+'.json');}catch(e){add(root,'p','warning',e.message);return;}
  if(data.id!==c.id||!Array.isArray(data.modules)){add(root,'p','warning','Modules indisponibles ou incorrects.');return;}
  if(!data.modules.length){
+  statusLabel.textContent=coursePublicationLabel({publication_eleve:false,etat_publication_eleve:data.statut_publication});
   add(root,'p','empty',data.message||'Cette leçon est en préparation pour les élèves.');
   if(c.fiche_decouverte){
    const discovery=add(root,'a','button-link primary','Ouvrir la fiche de découverte');
@@ -407,25 +418,97 @@ function renderPractice(root,c){
  }
  add(box,'p','practice-privacy','Cet exercice de pratique ne crée ni note ni dossier d’élève.');
 }
+function graphMeaning(edge,focus){
+ if(edge.type==='requires')return edge.to===focus?'Notion qui s’appuie sur celle-ci':'Préalable';
+ if(edge.type==='recommends_before')return edge.to===focus?'Notion conseillée ensuite':'Notion conseillée avant';
+ return 'Renforcement / transfert';
+}
+function graphNeighbors(data,{focus='',path='',discipline='',kind='',released=false,cross=true,search=''}={}){
+ const nodes=data.noeuds||{}, members=path?new Set(data.parcours?.[path]?.cours_ids||[]):null;
+ const normalize=text=>String(text||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('fr');
+ const phrase=normalize(search.trim());
+ const matches=id=>{
+  const node=nodes[id];
+  return node&&(!discipline||node.discipline===discipline)&&(!released||node.publication_eleve)&&
+   (!phrase||normalize([id,node.titre,node.discipline].join(' ')).includes(phrase));
+ };
+ const ids=Object.keys(nodes).filter(id=>(!members||members.has(id))&&matches(id));
+ const edges=(data.relations||[]).filter(e=>{
+  if(!nodes[e.from]||!nodes[e.to]||kind&&e.type!==kind)return false;
+  if(focus){if(e.from!==focus&&e.to!==focus)return false;const other=e.from===focus?e.to:e.from;
+   return (!members||members.has(other)||(cross&&members.has(focus)))&&matches(other);}
+  if(members){
+   if(cross){if(!members.has(e.from)&&!members.has(e.to))return false;}
+   else if(!members.has(e.from)||!members.has(e.to))return false;
+  }
+  return (!released||nodes[e.from].publication_eleve&&nodes[e.to].publication_eleve)&&
+    (matches(e.from)||matches(e.to));
+ });
+ return {ids,edges};
+}
 function renderGraph(root,focus,returnPath=''){
  add(root,'h2','section-title','Carte des liens entre notions');
  if(pack.exploration_konstellation){
-  const link=add(root,'a','button-link','Explorer la carte dans Konstellation');
+  const link=add(root,'a','button-link','Ouvrir l’aperçu visuel Konstellation');
   link.href='/eleve/konstellation/?'+new URLSearchParams({retour:'/eleve/',...(focus?{focus}:{})});
  }
- introNotice(root,'Aperçu léger alimenté par les relations du dépôt. Ce n’est pas le lecteur Konstellation-Light complet et les relations ne remplacent pas une évaluation.');
+ introNotice(root,'Les liens proviennent des prérequis du catalogue et de son aperçu public. Ils ne mesurent pas tes réussites et n’autorisent pas une publication.');
  if(!graph){add(root,'p','empty','Aucun graphe associé à ce dépôt.');return;}
- const rel=focus?graph.relations.filter(e=>e.from===focus||e.to===focus):graph.relations.filter(e=>graph.noeuds[e.from]?.dans_parcours_3e&&graph.noeuds[e.to]?.dans_parcours_3e);
- if(focus){const main=add(root,'div','graph-focus');add(main,'strong','',courses.get(focus)?.titre||focus);add(main,'span','hint','Notion en cours');}
- if(!rel.length){add(root,'p','empty','Aucun lien pédagogique documenté pour cette sélection. Ce n’est pas une erreur : le graphe est encore partiel.');return;}
- const grid=add(root,'div','relations');for(const e of rel){const other=focus?(e.from===focus?e.to:e.from):e.to;
- const panel=add(grid,'div','relation-card');let meaning=e.type==='requires'?'Préalable':e.type==='reinforces'?'Renforce':'À explorer';
- if(focus&&e.to===focus&&e.type==='requires')meaning='Notion qui utilise celle-ci';
- add(panel,'span','eyebrow',meaning);const t=courses.get(other);
- if(t)buttonlink(panel,t.titre,ctxLink(other,getPathFor(other)||returnPath),'relation-link');else add(panel,'strong','',other);
- if(!focus)add(panel,'p','relation-caption',(courses.get(e.from)?.titre||e.from)+' → '+(courses.get(e.to)?.titre||e.to));
- if(e.justification)add(panel,'p','hint',e.justification);
+ const nodes=graph.noeuds||{};
+ const pathFor=id=>paths.get(returnPath)?.cours_ids.includes(id)?returnPath:getPathFor(id);
+ if(focus){
+  const main=add(root,'div','graph-focus');add(main,'strong','',nodes[focus]?.titre||courses.get(focus)?.titre||focus);
+  if(nodes[focus])add(main,'span','hint',coursePublicationLabel(nodes[focus]));
+  buttonlink(main,'Voir la leçon ou son état',ctxLink(focus,pathFor(focus)),'back-link');
+  buttonlink(main,'Toutes les notions',returnPath?{parcours:returnPath,vue:'carte'}:{page:'carte'},'back-link');
  }
+ const options=add(root,'div','graph-options');
+ function select(label,entries,value=''){
+  const wrap=add(options,'label','stage-select-label',label);const control=add(wrap,'select');
+  for(const [id,name] of entries){const opt=add(control,'option','',name);opt.value=id;}
+  control.value=value;return control;
+ }
+ const path=select('Parcours',[['','Tous les parcours'],...Object.entries(graph.parcours||{}).map(([id,p])=>[id,p.titre])],returnPath);
+ const disciplines=[...new Set(Object.values(nodes).map(n=>n.discipline).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+ const discipline=select('Matière',[['','Toutes les matières'],...disciplines.map(d=>[d,d])]);
+ const kind=select('Relation',[['','Tous les liens'],['requires','Préalables'],['recommends_before','Notions conseillées'],['reinforces','Renforcement']]);
+ const search=add(add(options,'label','stage-select-label','Chercher une notion'),'input');search.type='search';search.placeholder='Titre, matière…';
+ const availableLabel=add(options,'label','graph-checkbox');const released=add(availableLabel,'input');released.type='checkbox';add(availableLabel,'span','','Leçons disponibles seulement');
+ const crossLabel=add(options,'label','graph-checkbox');const cross=add(crossLabel,'input');cross.type='checkbox';cross.checked=true;add(crossLabel,'span','','Inclure les liens vers d’autres parcours');
+ const output=add(root,'section','graph-results');output.setAttribute('aria-live','polite');
+ function filter(){
+  output.replaceChildren();
+  const result=graphNeighbors(graph,{focus:focus||'',path:path.value,discipline:discipline.value,kind:kind.value,
+                                     released:released.checked,cross:cross.checked,search:search.value});
+  add(output,'p','hint',result.edges.length+' lien(s) pédagogique(s)'+(focus?'':', '+result.ids.length+' notion(s)'));
+  if(!result.edges.length)add(output,'p','empty','Aucun lien correspondant à ces filtres.');
+  const grid=add(output,'div','relations');
+  function nodeLink(panel,id){
+   const node=nodes[id];if(!node)return;
+   const ret=paths.get(path.value)?.cours_ids.includes(id)?path.value:pathFor(id);
+   buttonlink(panel,node.titre,ctxLink(id,ret,{vue:'carte'}),'relation-link');
+   add(panel,'p','hint',coursePublicationLabel(node));
+  }
+  for(const edge of result.edges){
+   const panel=add(grid,'article','relation-card');
+   add(panel,'span','eyebrow',graphMeaning(edge,focus));
+   if(focus)nodeLink(panel,edge.from===focus?edge.to:edge.from);
+   else{
+    nodeLink(panel,edge.from);
+    add(panel,'p','relation-caption',edge.type==='requires'?'S’appuie sur ↓':edge.type==='recommends_before'?'À découvrir avant ↓':'Renforce / transfère vers ↓');
+    nodeLink(panel,edge.to);
+   }
+  }
+  // Catalogue de notions, y compris celles sans lien documenté.
+  if(!focus&&result.ids.length){
+   const listing=add(output,'details','subject-section');listing.open=!result.edges.length;
+   add(listing,'summary','section-head','Notions correspondantes ('+result.ids.length+')');
+   const cards=add(listing,'div','relations');
+   for(const id of result.ids){const panel=add(cards,'article','relation-card');nodeLink(panel,id);}
+  }
+ }
+ for(const control of [path,discipline,kind,released,cross])control.addEventListener('change',filter);
+ search.addEventListener('input',filter);filter();
 }
 async function renderPortalPages(root){
  heading(root,'Pages de l’école','Aperçus locaux issus des énoncés structurés du portail Québec.');
@@ -453,6 +536,7 @@ async function main(){try{
    document.documentElement.dataset.ekoleStyle=universe.style;
   }catch(_){}
  }
+ if(graph){const nav=document.querySelector('.header nav');if(nav)a(nav,'Carte des notions',{page:'carte'});}
  if(pack.micro_mondes){
   const nav=document.querySelector('.header nav');
   if(nav)add(nav,'a','','Micro-mondes').href='/eleve/mondes-v12/';
@@ -469,7 +553,8 @@ async function main(){try{
  window.addEventListener('popstate',render);await render();
  }catch(e){const root=$('#main');root.replaceChildren();heading(root,'Chargement impossible');add(root,'p','warning',e.message);}}
 async function render(){const root=$('#main');root.replaceChildren();try{synchroniserNiveau();const q=current();const course=q.get('cours'),path=q.get('parcours');
- if(q.get('page')==='portail-spek'&&pack.portail_spek){await renderPortalPages(root);}
+ if(q.get('page')==='carte'){crumb(root,[{text:'Accueil',url:base},{text:'Carte des notions'}]);renderGraph(root,null);}
+ else if(q.get('page')==='portail-spek'&&pack.portail_spek){await renderPortalPages(root);}
  else if(q.get('page')==='parcours-roles'&&window.EkoleParcoursRoles){await window.EkoleParcoursRoles.render(root);}
  else if(q.get('page')==='missions'){await window.EkoleMissions.render(root);}
  else if(course){const c=courses.get(course);if(!c)throw Error('Cours introuvable');await detail(root,c);}

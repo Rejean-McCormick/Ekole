@@ -69,3 +69,15 @@ Les 12 styles g1 suivants ont chacun 64 fichiers, soit 32 cours × 2 slots : `aq
 - `review-report.json` (Pack 006), `preuves_ekole_static_pack008_20261214_162335_336.zip` (`summary.json`, `inventory.csv`, `references.json`).
 - `Ekole_Pack_009_Theme_Preview.zip` : `patch/ekole_static/themed_review.py` et README (candidat, essais synthétiques uniquement à ce stade).
 - Le dépôt Iconik n'a pas été fourni en snapshot : son identité, son emplacement et ses contrats internes doivent être vérifiés sur le poste; ne pas présumer qu'il est le même dépôt que `Atelier-Images`.
+
+## Reprise du 27 décembre 2026 — compléter le diagnostic sans regénérer
+
+Le SmartDump de reprise contient cette fois un snapshot de code Iconik. Sous `compat/ekole/donnees/ecole-pastorale/`, ses 898 fichiers observés sont des empreintes de prompts (858), des revues HTML (15), des plans CSV (13) et des fichiers texte (12). Il n’embarque aucun raster dans ce sous-périmètre. Le comptage historique des 768 images g1 ci-dessus ne doit donc ni être remplacé par zéro ni être déclaré vérifié sur le poste à partir de ce seul export.
+
+Avant de qualifier un lot visuel :
+
+1. Retrouver la banque propriétaire sur le poste à partir de la cartographie physique et des identifiants de collection/version. Conserver les décisions et les variantes existantes.
+2. Établir pour chaque slot le fichier résolu, son SHA-256 et son statut de revue ; vérifier la correspondance avec le cours, le style et la version. Si le fichier est absent de cette capture, le noter comme tel. Une empreinte de prompt ne prouve pas la présence de son rendu.
+3. Tester la lecture et le rendu sur un aperçu privé, sans publier, téléverser ou régénérer automatiquement. La revue éditoriale et les droits restent chez les propriétaires.
+
+Le logo Kalendar est un asset de marque distinct, `assets/logo-kalendar.svg` dans son dépôt autonome. Son absence fait échouer le test de marque dans le snapshot code examiné. La commande `npm run check:assets` de Kalendar rend l'écart explicite : restaurer le logo source autorisé, sans le recréer à partir du test et sans affaiblir celui-ci.
