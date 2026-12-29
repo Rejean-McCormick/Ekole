@@ -38,6 +38,7 @@ class Univers:
         self.pages = pages
         if pages and (set(pages) != set(self.themes) or any(set(rows) != set(courses) for rows in pages.values())):
             raise ValueError('Couverture Spek des univers incomplète')
+        self.initial = self.validate_profile(data.get('profil_initial', {'choices': [], 'default': '', 'style': 'ekole'}))
         if store:
             with store.connect() as db:
                 db.executescript("""
@@ -53,27 +54,36 @@ class Univers:
         with self.store.connect() as db:
             row = db.execute('SELECT choices, default_theme, style FROM ekole_universe_profile WHERE id=1').fetchone()
         if row is None:
-            return {'choices': [], 'default': '', 'style': 'ekole'}
+            return {**self.initial, 'choices': list(self.initial['choices'])}
         choices = [key for key in json.loads(row['choices']) if key in self.themes]
         default = row['default_theme']
         return {'choices': choices, 'default': default if default in choices else (choices[0] if choices else ''),
                 'style': row['style'] if row['style'] in STYLES else 'ekole'}
 
-    def publish(self, data):
+    def validate_profile(self, data):
+        if not isinstance(data, dict):
+            raise ValueError('Profil des univers invalide')
         choices, default, style = data.get('choices'), data.get('default'), data.get('style')
         if (not isinstance(choices, list) or any(not isinstance(key, str) or key not in self.themes for key in choices)
                 or len(set(choices)) != len(choices) or not isinstance(style, str) or style not in STYLES
                 or not isinstance(default, str) or (default not in choices if choices else default != '')):
             raise ValueError('Choisis un thème de départ parmi les thèmes proposés et un style valide.')
+        return {'choices': choices, 'default': default, 'style': style}
+
+    def publish(self, data):
+        profile = self.validate_profile(data)
         with self.store.connect() as db:
             db.execute('INSERT OR REPLACE INTO ekole_universe_profile VALUES (1, ?, ?, ?)',
-                       (json.dumps(choices), default, style))
+                       (json.dumps(profile['choices']), profile['default'], profile['style']))
         return self.profile()
 
     def listing(self, teacher=False):
         profile = self.profile()
         keys = self.themes if teacher else profile['choices']
         rows = [{field: self.themes[key][field] for field in ('id', 'name', 'intro', 'companion')} for key in keys]
+        paths = getattr(self.catalogue, 'role_paths', None)
+        for row in rows:
+            row['mission'] = bool(paths and row['id'] in paths.paths)
         result = {**profile, 'themes': rows}
         if teacher:
             result['styles'] = [{'id': key, 'name': name, 'prompt': prompt}

@@ -10,8 +10,9 @@ window.EkoleActivitesEnseignant = (() => {
   return input;
  }
 
- async function scenarios(root, {make, json}) {
+ async function scenarios(root, {make, button, json, openAkor}) {
   make(root, 'h2', '', 'Banque de scénarios Kontexte');
+  if (openAkor) button(root, 'Préparer une mission avec Akor', openAkor, 'b3-secondary');
   const entries = await json(base + 'scenarios.json');
   const filter = field(root, make, 'Chercher par titre, famille ou production');
   filter.type = 'search';

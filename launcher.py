@@ -29,6 +29,7 @@ import prf22_bridge
 from activite_locale import Activity, Catalogue, teacher_attempt
 from mondes_v12 import ASSETS as WORLD_ASSETS, ROOT as WORLD_ROOT
 import missions_demo  # EKOLE_MISSIONS_INTEGREES_20261024
+from akor_missions import AkorMissions
 from tandem import load_synthetic_preview, PreviewError
 
 ENGINE = pathlib.Path(__file__).resolve().parent
@@ -56,6 +57,10 @@ def load_pack(root: pathlib.Path | None) -> dict:
         raise ValueError('Identifiant de paquet invalide')
     if not isinstance(pack.get('nom'), str):
         raise ValueError('Nom du paquet manquant')
+    fallbacks = pack.get('repli_visuels_themes', [])
+    if (not isinstance(fallbacks, list)
+            or any(not isinstance(theme, str) or not visuels_themes.THEME.fullmatch(theme) for theme in fallbacks)):
+        raise ValueError('Thèmes de repli des visuels invalides')
     ids = set()
     for c in pack['cours']:
         cid = c.get('id')
@@ -99,6 +104,19 @@ class Environment:
         self.pack = load_pack(content)
         self.personnages = personnages.load(content, self.pack)
         self.by_id = {c['id']: c for c in self.pack['cours']}
+        self.akor = None
+        if (self.pack.get('revue_akor') is True and self.pack['id'] == 'ekole-quebec-demo-3e'
+                and [p['id'] for p in self.pack['parcours']] == ['annee-3']
+                and (content / 'integrations/seances-enseignant.json').is_file()):
+            self.akor = AkorMissions(ENGINE, self.by_id)
+        self.mission_compilation = None
+        self.kamel = None
+        if self.akor and self.pack.get('compilation_akor_kamel') is True:
+            from compilation_missions_3e import MissionCompilation
+            from compilation_kamel_3e import KamelProjection
+
+            self.mission_compilation = MissionCompilation(ENGINE, content, self.akor)
+            self.kamel = KamelProjection(ENGINE)
         self.edition = edition
         self.port_public = port_public
         self.key = secrets.token_urlsafe(32)
@@ -120,6 +138,11 @@ class Environment:
             theme = self.activity_catalogue.activity_themes.get(aid)
             if theme and theme not in self.activity_catalogue.univers.profile()['choices']:
                 return None
+            if aid in self.activity_catalogue.learning_sessions:
+                cid = items[aid].course
+                local = self.activity_catalogue.editorial
+                if not self.student_status(cid, local.publication_states() if local else {})[0]:
+                    return None
         return items.get(aid) if aid else next(iter(items.values()), None)
 
     def student_course(self, cid):
@@ -236,6 +259,8 @@ def education_destination(value: str | None = None) -> str:
 
 def create_handler(env: Environment, teacher: bool = False):
     directory = ENGINE / ('enseignant-app' if teacher else 'site')
+    shared_icons = {'/facet/ekole-icons.svg': 'image/svg+xml',
+                    '/facet/ekole-icons.js': 'text/javascript; charset=utf-8'}
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -286,6 +311,12 @@ def create_handler(env: Environment, teacher: bool = False):
                 return
             if teacher and not self.authed():
                 return self.respond(401, b'Espace local protege. Relancer le lanceur et utiliser son lien de session.')
+            if teacher and route in shared_icons:
+                try:
+                    body = (ENGINE / 'site' / route.lstrip('/')).read_bytes()
+                except OSError:
+                    return self.respond(404)
+                return self.respond(200, body, shared_icons[route])
             if route == '/education-session':
                 try:
                     destination = education_destination()
@@ -402,7 +433,8 @@ def create_handler(env: Environment, teacher: bool = False):
             if visual:
                 cid=visual[1]
                 if cid not in env.by_id or env.content is None: return self.respond(404,b'Visuels indisponibles')
-                result=visuals.teacher_inventory(env.content,cid) if teacher else visuels_themes.inventory(env.content,cid,image_theme)
+                result = (visuals.teacher_inventory(env.content, cid) if teacher else
+                          visuels_themes.inventory(env.content, cid, image_theme, env.pack.get('repli_visuels_themes', [])))
                 return self.json(200,result)
             media = re.fullmatch(r'/api/media/([A-Za-z0-9_-]{1,80})/([A-Za-z0-9_-]{1,40})', route)
             if media:
@@ -435,10 +467,13 @@ def create_handler(env: Environment, teacher: bool = False):
                     return self.json(503, {'error': 'Stockage local indisponible'})
                 except (OSError, ValueError, KeyError, TypeError):
                     return self.json(422, {'error': 'Source du graphe ou du catalogue invalide'})
-            if route in ('/api/integrations/spek.json', '/api/integrations/activites.json'):
+            if route in ('/api/integrations/spek.json', '/api/integrations/activites.json',
+                         '/api/integrations/seances-enseignant.json'):
                 if env.content is None:
                     return self.respond(404, b'Integration indisponible')
                 filename = route.rsplit('/', 1)[-1]
+                if filename == 'seances-enseignant.json' and not teacher:
+                    return self.respond(404, b'Guide indisponible')
                 # Les neuf fiches Spek historiques sont des scénarios enseignants,
                 # jamais publiées telles quelles aux enfants.
                 if not teacher and filename == 'spek.json':
@@ -458,6 +493,20 @@ def create_handler(env: Environment, teacher: bool = False):
                             for item in items]})
                     except (ValueError, OSError, KeyError, TypeError):
                         return self.respond(500, b'Catalogue des activites invalide')
+                if not teacher and filename == 'spek-eleve.json' and env.activity_catalogue and env.activity_catalogue.learning_sessions:
+                    try:
+                        plan = json.loads(candidate.read_bytes())
+                        local_states = editorial.publication_states() if editorial else {}
+                        active = {cid for cid in plan['seances'] if cid in env.by_id
+                                  and env.student_status(cid, local_states)[0]}
+                        plan['seances'] = {cid: sessions for cid, sessions in plan['seances'].items() if cid in active}
+                        for week in plan['semaines']:
+                            week['seances'] = [entry for entry in week['seances'] if entry['cours'] in active]
+                        return self.json(200, plan)
+                    except sqlite3.Error:
+                        return self.json(503, {'error': 'Stockage local indisponible'})
+                    except (ValueError, OSError, KeyError, TypeError):
+                        return self.respond(500, b'Plan annuel invalide')
                 return self.respond(200, candidate.read_bytes(), 'application/json; charset=utf-8')
             # PRF-22 : catalogue et conceptions réservés au serveur enseignant.
             if route == '/api/prf22/index.json' and teacher:
@@ -503,7 +552,8 @@ def create_handler(env: Environment, teacher: bool = False):
                 r'/(apercus-spek|portail-spek|notions-spek)/([a-z][a-z0-9-]{1,79})/(fr|en)/(index\.html|document\.json)', route)
             if not teacher and page and env.activity_catalogue:
                 try:
-                    if page[1] == 'apercus-spek' and env.activity_catalogue.activity_themes.get(page[2]):
+                    if page[1] == 'apercus-spek' and (page[2] in env.activity_catalogue.activity_themes
+                                                     or page[2] in env.activity_catalogue.learning_sessions):
                         if env.find_activity(page[2]) is None:
                             return self.respond(404)
                     body = env.activity_catalogue.page(*page.groups())
@@ -538,6 +588,54 @@ def create_handler(env: Environment, teacher: bool = False):
                                       for key, item in env.activity_catalogue.portal.items()])
             if teacher and route == '/api/activites-locales/scenarios.json' and env.activity_catalogue:
                 return self.json(200, env.activity_catalogue.scenarios)
+            if teacher and env.akor:
+                if route == '/api/akor/missions.json':
+                    return self.json(200, env.akor.listing())
+                if route == '/api/akor/revue.json':
+                    query = urllib.parse.parse_qs(u.query)
+                    try:
+                        planner = env.mission_compilation or env.akor
+                        return self.json(200, planner.prepare(query.get('mission', [''])[0],
+                                                              query.get('cours', [None])[0]))
+                    except KeyError:
+                        return self.json(404, {'error': 'Mission ou cours de 3e année indisponible.'})
+            if env.mission_compilation:
+                if teacher and route == '/api/akor/compilation.json':
+                    return self.json(200, env.mission_compilation.report())
+                if teacher and route in ('/api/akor/cartes.html', '/api/akor/cartes-manifeste.json'):
+                    mission_id = urllib.parse.parse_qs(u.query).get('mission', [''])[0]
+                    try:
+                        compiled = env.kamel.project(*env.mission_compilation.inputs(mission_id))
+                    except KeyError:
+                        return self.json(404, {'error': 'Mission de 3e année indisponible.'})
+                    except ValueError as exc:
+                        return self.json(422, {'error': str(exc)})
+                    if route.endswith('.json'):
+                        return self.json(200, compiled['manifest'])
+                    body = compiled['html'].encode('utf-8')
+                    styles = re.findall(rb'<style>(.*?)</style>', body, re.S)
+                    hashes = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(css).digest()).decode()
+                                      + "'" for css in styles)
+                    self.spek_policy = ("default-src 'none'; img-src data:; base-uri 'none'; "
+                                        "form-action 'none'; frame-ancestors 'none'; style-src " + (hashes or "'none'"))
+                    return self.respond(200, body, 'text/html; charset=utf-8')
+                if not teacher and route == '/api/akor/apercu-eleve.json':
+                    mission_id = urllib.parse.parse_qs(u.query).get('mission', [''])[0]
+                    try:
+                        preview = env.mission_compilation.learner(mission_id)
+                        catalogue = env.activity_catalogue
+                        local_states = editorial.publication_states() if editorial else {}
+                        for step in preview['etapes']:
+                            link = step['activite']
+                            activity = catalogue.activities.get(link['id']) if catalogue and link else None
+                            if not activity or not env.student_available(activity.course, local_states):
+                                step['activite'] = None
+                                step['pratique'] = None
+                        return self.json(200, preview)
+                    except KeyError:
+                        return self.json(404, {'error': 'Mission de 3e année indisponible.'})
+                    except sqlite3.Error:
+                        return self.json(503, {'error': 'La disponibilité des activités ne peut pas être vérifiée.'})
             if teacher and route == '/api/activites-locales/couverture.json' and env.activity_catalogue:
                 catalog = env.activity_catalogue
                 activities = {}
@@ -627,10 +725,13 @@ def create_handler(env: Environment, teacher: bool = False):
                     if env.activity_catalogue and item.id in env.activity_catalogue.activity_themes:
                         continue
                     course = projected[item.course]
+                    session = env.activity_catalogue.learning_sessions.get(item.id, {}) if env.activity_catalogue else {}
+                    if session and not course['publication_eleve'] and not teacher:
+                        continue
                     course['activite_locale'] = True
                     course.setdefault('activites_locales', []).append({
                         'id': item.id, 'titre': item.views['fr-CA']['title'],
-                        'spek': bool(env.activity_catalogue),
+                        'spek': bool(env.activity_catalogue), **session,
                     })
                 return self.json(200, public)
             if route == '/api/health':
@@ -657,8 +758,12 @@ def create_handler(env: Environment, teacher: bool = False):
                 return self.json(200, {'csrf': env.csrf, 'edition': env.edition, 'port_public': env.port_public,
                                        'cours_activites_locales': sorted({item.course for item in env.activities().values()}),
                                        'banque_scenarios': bool(env.activity_catalogue),
+                                       'revue_akor': bool(env.akor),
+                                       'compilation_akor_kamel': bool(env.mission_compilation),
+                                       'plan_annuel': bool(env.activity_catalogue and env.activity_catalogue.learning_sessions),
                                        'banques_questions': bool(env.activity_catalogue and env.activity_catalogue.banks),
-                                       'lecons_locales': bool(editorial), 'univers': bool(univers), 'kolor': bool(kolor)})
+                                       'lecons_locales': bool(editorial), 'univers': bool(univers),
+                                       'kolor': bool(kolor) and env.pack.get('ateliers_creatifs') is not True})
             match = re.fullmatch(r'/api/cours/([A-Za-z0-9_-]{1,80})\.json', route)
             if match:
                 file = env.course_path(match[1])
@@ -672,6 +777,18 @@ def create_handler(env: Environment, teacher: bool = False):
             if route.startswith('/api/'):
                 return self.respond(404, b'API inconnue')
             return super().do_GET()
+
+        def send_head(self):
+            if not teacher:
+                target = pathlib.Path(self.translate_path(self.path))
+                if target.is_relative_to(directory / 'ateliers'):
+                    if env.pack.get('ateliers_creatifs') is not True or not target.is_file():
+                        self.send_error(404)
+                        return None
+                if target.is_relative_to(directory / 'mission-apercu') and not env.mission_compilation:
+                    self.send_error(404)
+                    return None
+            return super().send_head()
 
         def local_json(self, max_length, parser=None):
             host = self.headers.get('Host')
@@ -997,14 +1114,22 @@ def run():
     args.add_argument('--port-editeur', type=int, default=21151)
     args.add_argument('--sans-editeur', action='store_true')
     args.add_argument('--edition', action='store_true', help='Active la modification locale des textes; sauvegardes adjacentes')
-    args.add_argument('--ouvrir', action='store_true', help='Ouvrir les pages dans le navigateur')
-    args.add_argument('--verifier', action='store_true', help='Valider le corpus, sans démarrer le serveur')
+    opening = args.add_mutually_exclusive_group()
+    opening.add_argument('--ouvrir', action='store_true', help='Ouvrir les pages dans le navigateur')
+    opening.add_argument('--ouvrir-parcours', metavar='PARCOURS',
+                         help='Ouvrir un parcours dans l’espace apprenant et ouvrir l’atelier disponible')
+    modes = args.add_mutually_exclusive_group()
+    modes.add_argument('--verifier', action='store_true', help='Valider le corpus, sans démarrer le serveur')
+    modes.add_argument('--compiler-missions', action='store_true',
+                       help='Émettre le rapport Akor–Kamel de 3e année sans démarrer le serveur')
     args.add_argument('--tandem-preview', metavar='FICHIER', help='Aperçu enseignant local de missions synthétiques; aucune connexion Orgo')
     activity_flags = args.add_mutually_exclusive_group()
     activity_flags.add_argument('--activites-locales', type=pathlib.Path, metavar='CATALOGUE',
                                 help='Active le catalogue local et ses pages Spek compilées')
     activity_flags.add_argument('--activite-locale', type=pathlib.Path, metavar='PROJECTION',
                       help='Active la démonstration locale avec une projection privée compilée')
+    args.add_argument('--base-tentatives', type=pathlib.Path, metavar='SQLITE',
+                      help='Conserve les travaux indépendamment du paquet de contenu')
     a = args.parse_args()
     if a.contenu.lower() == 'none':
         content = None
@@ -1021,12 +1146,29 @@ def run():
     try:
         projection = load_synthetic_preview(a.tandem_preview) if a.tandem_preview else None
         env = Environment(content, a.edition, a.port, tandem_preview=projection)
+        if a.compiler_missions:
+            if env.mission_compilation is None:
+                raise ValueError('Le parcours annuel de 3e année avec compilation Akor–Kamel est requis.')
+            sys.stdout.buffer.write(jsonify(env.mission_compilation.report()))
+            return
+        if a.ouvrir_parcours is not None and a.ouvrir_parcours not in {p['id'] for p in env.pack['parcours']}:
+            raise ValueError(f'Parcours inconnu : {a.ouvrir_parcours}')
         inkui_root = pathlib.Path(os.environ.get('EKOLE_INKUISITE', ENGINE.parent / 'Inkuisite')).resolve()
         if a.activites_locales:
             index = a.activites_locales.resolve()
             if index.is_relative_to(ENGINE):
                 raise ValueError('Placer le catalogue privé en dehors du dépôt moteur')
-            env.activity_catalogue = Catalogue(index, env.by_id, inkui_root, a.verifier, content=content, pack=env.pack)
+            database = a.base_tentatives
+            if database is not None:
+                if database.is_symlink():
+                    raise ValueError('Base de tentatives symbolique interdite')
+                database = database.resolve()
+                if database.is_relative_to(ENGINE) or database.is_relative_to(index.parent):
+                    raise ValueError('Utilisez un dossier de travaux distinct du moteur et du contenu')
+                if not a.verifier:
+                    database.parent.mkdir(parents=True, exist_ok=True)
+            env.activity_catalogue = Catalogue(index, env.by_id, inkui_root, a.verifier, database=database,
+                                               content=content, pack=env.pack)
         if a.activite_locale:
             path = a.activite_locale.resolve()
             if path.is_relative_to(ENGINE):
@@ -1055,15 +1197,18 @@ def run():
             th = threading.Thread(target=srv.serve_forever, daemon=True)
             th.start()
         public_url = f'http://127.0.0.1:{a.port}/'
+        learner_url = public_url + 'eleve/'
+        if a.ouvrir_parcours:
+            learner_url += '?' + urllib.parse.urlencode({'parcours': a.ouvrir_parcours})
         print('[EKOLE] Accueil   : ' + public_url)
-        print('[EKOLE] Apprenant: ' + public_url + 'eleve/')
+        print('[EKOLE] Apprenant: ' + learner_url)
         if len(servers) > 1:
             teacher_url = f'http://127.0.0.1:{a.port_editeur}/open?key={env.key}'
             print('[EKOLE] Éditeur  : ' + teacher_url)
             print('[EKOLE] Modifications : ' + ('ACTIVÉES avec sauvegarde' if env.edition else 'lecture seule (--edition pour activer)'))
         print('[EKOLE] Local seulement (127.0.0.1). Arrêt : Ctrl+C.', flush=True)
-        if a.ouvrir:
-            webbrowser.open(public_url)
+        if a.ouvrir or a.ouvrir_parcours:
+            webbrowser.open(learner_url if a.ouvrir_parcours else public_url)
             if len(servers) > 1:
                 webbrowser.open(teacher_url)
         while True:

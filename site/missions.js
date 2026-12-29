@@ -7,7 +7,7 @@
   const catalogueUrl='/api/demo-missions/catalogue.json';
   const roleUrl=(m,r)=>'/api/demo-missions/role.json?mission='+encodeURIComponent(m)+'&role='+encodeURIComponent(r);
   const request=async(path,options)=>{const r=await fetch(path,{cache:'no-store',...options});const data=await r.json();if(!r.ok)throw Error(data.error||'Ressource indisponible');return data;};
-  const state={list:null,mission:null,role:null,done:new Set(),drafts:new Map()};
+  const state={list:null,mission:null,role:null,done:new Set(),drafts:new Map(),compilationAkorKamel:false};
   let root;
   const jump=()=>window.scrollTo({top:0,behavior:'smooth'});
   function tag(host,text){append(host,'span','mission-tag',text);}
@@ -24,7 +24,16 @@
   }
   function list(){root.replaceChildren();append(root,'p','eyebrow','À toi de jouer · 3e année');append(root,'h1','page-heading','Les missions d’Ekole');append(root,'p','intro','Choisis une histoire, puis un rôle. Tu vas découvrir de vraies consignes de Kontexte, préparées en aperçu par Kompose.');notice(root);
    const grid=append(root,'div','mission-grid');
-   for(const m of state.list.missions){const box=append(grid,'article','mission-tile');missionArt(box,m);tag(box,m.nombre_etapes+' étapes');append(box,'h2','',m.titre);append(box,'p','',m.histoire);append(box,'p','mission-muted',m.roles.map(r=>roleName(r.id,r.name)).join(' · '));btn(box,'Découvrir cette mission',()=>chooseMission(m.id),'mission-btn mission-primary');}
+   for(const m of state.list.missions){
+    const box=append(grid,'article','mission-tile');
+    missionArt(box,m);
+    tag(box,m.nombre_etapes+' étapes');
+    append(box,'h2','',m.titre);
+    append(box,'p','',m.histoire);
+    append(box,'p','mission-muted',m.roles.map(r=>roleName(r.id,r.name)).join(' · '));
+    btn(box,'Découvrir cette mission',()=>chooseMission(m.id),'mission-btn mission-primary');
+    if(state.compilationAkorKamel)link(box,'Voir les étapes avec Akor','/mission-apercu/?'+new URLSearchParams({mission:m.id}));
+   }
    link(root,'Explorer mes cours de 3e','/eleve/?parcours=annee-3');
   }
   async function chooseMission(id){state.mission=state.list.missions.find(m=>m.id===id);state.role=null;state.done.clear();state.drafts.clear();drawMission();jump();}
@@ -56,7 +65,7 @@
     try{const r2=await request('/api/demo-missions/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mission_id:state.mission.id,exercise_id:r.exercice.id,answer:input.value})});status.textContent=r2.correct?'Bravo, ton calcul est juste ! Essaie aussi d’expliquer comment tu as trouvé.':'Pas tout à fait. Tu peux réessayer en dessinant ou en faisant des groupes.';}catch(e){status.textContent='Vérification impossible : '+e.message;}},'mission-btn mission-primary');
    append(box,'small','mission-muted mission-exercise-note','Vérification du calcul par Kontexte · Aucun résultat scolaire sauvegardé.');
   }
-  async function render(host){root=host;root.replaceChildren();append(root,'p','intro','Chargement des missions…');try{state.list=await request(catalogueUrl);if(state.list.format!=='ekole.missions-demo/1')throw Error('Catalogue de mission incompatible.');list();}catch(e){error(e);}}
+  async function render(host,{compilationAkorKamel=false}={}){root=host;state.compilationAkorKamel=compilationAkorKamel;root.replaceChildren();append(root,'p','intro','Chargement des missions…');try{state.list=await request(catalogueUrl);if(state.list.format!=='ekole.missions-demo/1')throw Error('Catalogue de mission incompatible.');list();}catch(e){error(e);}}
   window.EkoleMissions={render};
 })();
 

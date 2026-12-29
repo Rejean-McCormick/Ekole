@@ -15,11 +15,20 @@ def image(root, cid, slot, theme):
     return path
 
 
-def inventory(root, cid, theme):
+def inventory(root, cid, theme, fallbacks=()):
     entries = {v['slot']: v for v in visuals.public_inventory(root, cid)['visuels']}
     for slot, entry in visuals.entries(root, cid).items():
-        if image(root, cid, slot, theme):
+        source = theme if image(root, cid, slot, theme) else ''
+        if not source and slot not in entries:
+            source = next((other for other in fallbacks if other != theme and image(root, cid, slot, other)), '')
+        if source:
+            alternatives = entry.get('textes_alternatifs_themes')
+            alt = alternatives.get(source) if isinstance(alternatives, dict) else None
+            if not isinstance(alt, str) or not alt.strip():
+                alt = entry.get('texte_alternatif') or 'Illustration de la leçon'
             entries[slot] = {'slot': slot, 'placement': entry.get('placement', ''),
-                             'alt': entry.get('texte_alternatif') or 'Illustration de la leçon',
-                             'url': f'/api/media/{cid}/{slot}?theme={theme}'}
+                             'alt': alt,
+                             'url': f'/api/media/{cid}/{slot}?theme={source}'}
+            if fallbacks:
+                entries[slot]['theme_source'] = source
     return {'cours_id': cid, 'visuels': list(entries.values())}

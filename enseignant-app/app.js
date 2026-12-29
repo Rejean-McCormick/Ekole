@@ -64,20 +64,32 @@
     if(!container.children.length)note(container,'Aucun texte dans ce module.','b3-empty');
   }
 
+  function addTabIcon(control,name){
+    if(!name||!window.EkoleIcons)return;
+    const label=document.createElement('span');
+    label.append(...control.childNodes);
+    control.classList.add('b3-tab-with-icon');
+    control.append(label);
+    window.EkoleIcons.prepend(control,name);
+  }
+
   function initTabs(){const tabs=$('.atelier-tabs');if(!tabs)throw Error('Onglets Enseignant absents de la version de base');
-    const all=[['tabPilotage','pilotage'],['tabText','text'],['tabVisuals','visuals'],['tabStudent','student']];
-    for(const [id,value] of all){const b=$('#'+id);if(!b)throw Error('Onglet requis manquant : '+id);b.onclick=()=>{state.section=value;render();};}
+    const all=[['tabPilotage','pilotage','dashboard'],['tabText','text','pencil'],['tabVisuals','visuals'],['tabStudent','student']];
+    for(const [id,value,icon] of all){const b=$('#'+id);if(!b)throw Error('Onglet requis manquant : '+id);addTabIcon(b,icon);b.onclick=()=>{state.section=value;render();};}
     const album=make(tabs,'button','','Album des images');album.id='tabAlbum';album.type='button';album.onclick=()=>{state.section='album';render();};
-    for(const [id,label,visible] of [['univers','Univers de la classe',state.cfg.univers],
+    for(const [id,label,visible,icon] of [['univers','Univers de la classe',state.cfg.univers],
       ['kolor','Portraits Kolor',state.cfg.kolor],
       ['scenarios','Scénarios Kontexte',state.cfg.banque_scenarios],
-      ['attempts','Revue Inkuisite',state.cfg.cours_activites_locales?.length],
+      ['akor','Préparation Akor',state.cfg.revue_akor,'network'],
+      ['attempts','Revue Inkuisite',state.cfg.cours_activites_locales?.length,'feedback'],
       ['coverage','Couverture Québec',state.cfg.banque_scenarios],
+      ['annual','Plan annuel de 3e',state.cfg.plan_annuel,'document'],
       ['banks','Banques de questions',state.cfg.banques_questions],
-      ['lessons','Leçons structurées',state.cfg.lecons_locales]]){
+      ['lessons','Leçons structurées',state.cfg.lecons_locales,'document']]){
       if(!visible)continue;
       const control=button(tabs,label,()=>{state.section=id;render();});
       control.id='tab-'+id;
+      addTabIcon(control,icon);
     }
   }
   async function bootstrap(){try{
@@ -86,6 +98,11 @@
     $('#publicHome').href='http://127.0.0.1:'+state.cfg.port_public+'/eleve/';
     document.title=state.pack.nom+' — Atelier Enseignant B3';
     initTabs();
+    if(state.cfg.plan_annuel){
+      state.section='annual';
+      document.querySelectorAll('.top nav a[href="/prf22/index.html"], .top nav a[href="/revue/index.html"]')
+        .forEach(link=>link.remove());
+    }
     if(state.cfg.banques_questions&&new URLSearchParams(location.search).has('banque_role'))state.section='banks';
     for(const c of [...state.pack.cours].sort((a,b)=>(a.discipline||'').localeCompare(b.discipline||'','fr')||a.titre.localeCompare(b.titre,'fr'))){const o=make($('#cours'),'option','',(c.discipline||'Cours')+' · '+c.titre);o.value=c.id;}
     $('#cours').addEventListener('change',()=>{
@@ -110,17 +127,68 @@
   }
   async function selectCourse(cid,section='visuals',slot=''){if($('#cours').value!==cid){$('#cours').value=cid;await loadCourse();}state.section=section;state.slotToFocus=slot;await render();}
   let renderRevision=0;
-  async function render(){const revision=++renderRevision;const root=clear();for(const [id,value] of [['tabPilotage','pilotage'],['tabText','text'],['tabVisuals','visuals'],['tabStudent','student'],['tabAlbum','album'],['tab-scenarios','scenarios'],['tab-attempts','attempts'],['tab-coverage','coverage'],['tab-banks','banks'],['tab-lessons','lessons'],['tab-univers','univers'],['tab-kolor','kolor']]){$('#'+id)?.setAttribute('aria-current',state.section===value?'page':'false');}
+  async function render(){const revision=++renderRevision;const root=clear();for(const [id,value] of [['tabPilotage','pilotage'],['tabText','text'],['tabVisuals','visuals'],['tabStudent','student'],['tabAlbum','album'],['tab-scenarios','scenarios'],['tab-akor','akor'],['tab-attempts','attempts'],['tab-coverage','coverage'],['tab-annual','annual'],['tab-banks','banks'],['tab-lessons','lessons'],['tab-univers','univers'],['tab-kolor','kolor']]){$('#'+id)?.setAttribute('aria-current',state.section===value?'page':'false');}
     try{if(state.section==='pilotage')await window.EkolePilotage(root,{make,button,json,cfg:state.cfg,pack:state.pack,selectCourse,isCurrent:()=>revision===renderRevision,navigate:section=>{state.section=section;return render();}});
       else if(state.section==='univers')await window.EkoleUniversEnseignant(root,{make,button,json,cfg:state.cfg,isCurrent:()=>revision===renderRevision});
       else if(state.section==='kolor')await window.EkoleKolorEnseignant(root,{make,button,json,cfg:state.cfg,isCurrent:()=>revision===renderRevision});
+      else if(state.section==='akor')await window.EkoleAkorEnseignant(root,{make,json,pack:state.pack,cfg:state.cfg,courseId:state.course?.id,isCurrent:()=>revision===renderRevision});
       else if(state.section==='lessons')await window.EkoleLeconsLocales(root,{make,button,json,cfg:state.cfg,courseId:state.course?.id,renderMarkdown});
+      else if(state.section==='annual')await renderAnnualGuide(root);
       else if(['scenarios','attempts','coverage','banks'].includes(state.section))
-      await window.EkoleActivitesEnseignant[state.section](root,{make,button,json,cfg:state.cfg,selectCourse,courseId:state.course?.id});
+      await window.EkoleActivitesEnseignant[state.section](root,{make,button,json,cfg:state.cfg,selectCourse,courseId:state.course?.id,
+        openAkor:state.cfg.revue_akor?openAkor:undefined});
       else if(state.section==='album')await renderAlbum(root);else if(!state.course)note(root,'Choisis un cours, ou ouvre l’Album pour explorer les illustrations des autres cours.');
       else if(state.section==='text')renderText(root);else if(state.section==='visuals')await renderVisuals(root);else await renderStudent(root);
     }catch(e){note(root,'Erreur : '+e.message,'b3-error');setStatus(e.message,'error');}
   }
+
+  function openAkor(){state.section='akor';return render();}
+
+  async function renderAnnualGuide(root){
+    const plan=state.annualGuide ||= await json('/api/integrations/seances-enseignant.json');
+    heading(root,'Plan annuel de 3e année','Séances, matériel et corrigés à relire avant l’usage en classe.');
+    if(state.cfg.revue_akor)button(root,'Préparer une mission avec Akor',openAkor,'b3-secondary');
+    const field=make(root,'label','b3-toolbar','Semaine ');
+    const select=make(field,'select');
+    for(const [i,week] of plan.semaines.entries()){
+      make(select,'option','',week.titre).value=String(i);
+    }
+    const content=make(root,'section','');
+    const show=()=>{
+      content.replaceChildren();
+      const week=plan.semaines[Number(select.value)];
+      make(content,'h3','',week.titre);
+      for(const task of week.etapes)note(content,task);
+      for(const routine of week.routines){
+        const block=make(content,'section','b3-expert');make(block,'h4','',routine.titre);
+        note(block,routine.consigne);
+        if(routine.faits)note(block,routine.faits.map(([a,b])=>`${a} + ${b} = ${a+b}`).join(' · '));
+      }
+      for(const reference of week.seances){
+        const session=plan.seances[reference.cours].find(item=>item.id===reference.id);
+        const course=courseMeta(reference.cours);
+        const block=make(content,'details','b3-expert');
+        make(block,'summary','',course.discipline+' · '+session.titre+' · '+session.duree+' min');
+        note(block,session.objectif);note(block,session.repere);
+        note(block,'Matériel · '+session.materiel.join(', '));
+        for(const [label,key] of [['Modelage','modelage'],['Pratique','pratique'],['Transfert','transfert'],
+                                   ['Critères','critere'],['Corrigé et éléments observables','correction']]){
+          make(block,'h4','',label);
+          renderMarkdown(make(block,'div',''),session[key]);
+        }
+        make(block,'h4','','Question à choix');
+        note(block,session.question.enonce);
+        note(block,session.question.choix[session.question.reponse]+' · '+session.question.explication);
+        note(block,'Ressources réutilisées · '+session.sources.join(', '));
+        const url=new URL($('#publicHome').href);
+        url.search=new URLSearchParams({cours:course.id,retour:'annee-3',vue:'seances',seance:session.id});
+        const link=make(block,'a','facet-action','Voir la séance élève');
+        link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+      }
+    };
+    select.addEventListener('change',show);show();
+  }
+
   function renderText(root){heading(root,state.course.titre,'Lecture formatée par défaut. La source Markdown reste éditable et n’est jamais diffusée directement à l’élève.');
     const tools=make(root,'div','b3-toolbar');const showAll=button(tools,'Tout afficher en aperçu',()=>root.querySelectorAll('.b3-expert').forEach(n=>setEditing(n,false)),'b3-secondary');
     const editAll=button(tools,'Éditer les six modules',()=>root.querySelectorAll('.b3-expert').forEach(n=>setEditing(n,true)),'b3-secondary');

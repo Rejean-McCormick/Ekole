@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aperçu de mission · Ékole</title>
+  <link rel="stylesheet" href="/facet/tokens.css">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#mission">Aller à la mission</a>
+  <header class="site-header">
+    <a class="school" href="/eleve/?parcours=annee-3"><img src="/facet/logo.svg" alt="" width="34" height="24"> Ékole</a>
+    <nav aria-label="Navigation principale"><a href="/eleve/?page=missions">Toutes les missions</a></nav>
+  </header>
+  <main id="mission" class="mission-shell">
+    <header class="mission-heading">
+      <p class="mission-tag">Aperçu Akor · 3e année</p>
+      <h1 id="mission-title">Aperçu de mission</h1>
+      <p id="mission-story" hidden></p>
+    </header>
+    <p id="feedback" class="feedback" role="status">Chargement de la mission…</p>
+    <noscript><p>JavaScript est requis pour parcourir les étapes d’une mission.</p></noscript>
+    <div id="mission-content" hidden>
+      <div class="mission-picker">
+        <label for="step-picker">Choisir une étape</label>
+        <select id="step-picker"></select>
+      </div>
+      <article class="mission-step" aria-labelledby="step-title">
+        <header>
+          <p id="role-label" class="mission-role"></p>
+          <h2 id="step-title"></h2>
+        </header>
+        <p id="instruction" class="mission-instruction"></p>
+        <details id="dependencies" hidden>
+          <summary>Étapes à faire d’abord</summary>
+          <ul id="dependency-list"></ul>
+        </details>
+        <section id="practice" class="mission-practice" aria-labelledby="practice-title" hidden>
+          <h3 id="practice-title"></h3>
+          <p id="practice-context"></p>
+          <ol id="practice-instructions"></ol>
+          <ul id="practice-questions"></ul>
+          <a class="primary-link" id="activity-link" hidden>Faire l’activité de 3e année</a>
+        </section>
+      </article>
+      <nav id="step-navigation" class="step-navigation" aria-label="Parcours des étapes"></nav>
+    </div>
+  </main>
+</body>
+</html>

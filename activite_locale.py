@@ -99,6 +99,7 @@ class Catalogue:
         self.activities = {}
         self.pages = {}
         self.activity_themes = {}
+        self.learning_sessions = {}
         variants = {}
         self.scenarios = [{key: row[key] for key in ('id', 'titre', 'famille', 'resultat')}
                           for row in data['scenarios']]
@@ -109,6 +110,13 @@ class Catalogue:
                 raise ValueError('Activité dupliquée ou pages manquantes')
             self.activities[item.id] = item
             self.pages[item.id] = entry['pages']
+            if 'seance' in entry:
+                session_id = entry['seance']
+                locale = entry.get('locale')
+                if (not isinstance(session_id, str) or not ID.fullmatch(session_id)
+                        or locale not in LOCALES or entry.get('theme')):
+                    raise ValueError('Référence de séance invalide')
+                self.learning_sessions[item.id] = {'seance': session_id, 'locale': locale}
             if theme := entry.get('theme'):
                 self.activity_themes[item.id] = theme
                 by_course = variants.setdefault(theme, {})

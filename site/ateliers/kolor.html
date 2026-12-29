@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kolor · Compose une palette</title>
+  <link rel="icon" href="/facet/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/facet/tokens.css">
+  <link rel="stylesheet" href="/ateliers/creation.css">
+  <script src="/ateliers/kolor.js" defer></script>
+</head>
+<body class="creation kolor">
+  <a class="creation-skip" href="#jeu">Aller au jeu</a>
+  <header class="creation-header">
+    <div class="creation-wrap creation-nav">
+      <a class="creation-brand" href="/eleve/?parcours=annee-3"><img src="/facet/logo.svg" alt="" width="44" height="31"> Ékole</a>
+      <a class="creation-back" href="/eleve/?page=ateliers&amp;retour=annee-3">← Retour aux jeux</a>
+    </div>
+  </header>
+  <main class="creation-wrap" id="jeu">
+    <header class="creation-hero">
+      <span class="creation-app">Kolor</span>
+      <h1>Compose une palette</h1>
+      <p>Choisis un costume, essaie une palette et change les couleurs de ta pose.</p>
+    </header>
+    <div class="creation-grid">
+      <section class="creation-panel" aria-labelledby="costume">
+        <h2 id="costume">Ton atelier de couleurs</h2>
+        <div class="creation-field">
+          <label for="modele">Costume</label>
+          <select id="modele"></select>
+        </div>
+        <fieldset class="creation-field creation-palettes">
+          <legend>Palettes Kolor</legend>
+          <div id="palettes" class="creation-swatch-list"></div>
+        </fieldset>
+        <fieldset class="creation-field creation-colors">
+          <legend>Personnalise les couleurs</legend>
+          <div class="creation-color">
+            <label for="couleur-principale" id="libelle-principal"></label>
+            <input id="couleur-principale" type="color" value="#54825b">
+          </div>
+          <div class="creation-color">
+            <label for="couleur-secondaire" id="libelle-secondaire"></label>
+            <input id="couleur-secondaire" type="color" value="#8a674b">
+          </div>
+        </fieldset>
+        <div class="creation-actions">
+          <button class="creation-primary" type="button" id="telecharger-pose" disabled>Télécharger ma pose</button>
+          <button type="button" id="original" aria-pressed="false" disabled>Voir l’original</button>
+        </div>
+        <p class="creation-status" id="chargement" role="status"></p>
+      </section>
+      <section class="creation-preview kolor-preview" aria-labelledby="apercu">
+        <div class="creation-picture creation-checker">
+          <canvas id="pose" width="512" height="512" role="img" aria-label="Pose avec les nouvelles couleurs"></canvas>
+        </div>
+        <div class="creation-caption">
+          <h2 class="creation-preview-title" id="apercu">Ta pose</h2>
+          <p id="etat-palette">Palette Forêt</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,120 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #23352c;
+  background: #f5f3ec;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; }
+[hidden] { display: none !important; }
+
+.khorus-skip {
+  position: absolute;
+  top: -12rem;
+  padding: .6rem 1rem;
+  background: #fffdf7;
+  color: #164b3e;
+}
+
+.khorus-skip:focus { top: 0; }
+
+.khorus-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: .85rem max(clamp(1rem, 4vw, 2rem), calc((100% - 54rem) / 2));
+  border-bottom: 1px solid #dcdfd3;
+  background: #fffdf7;
+  color: #164b3e;
+  font-weight: 700;
+}
+
+.khorus-header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+}
+
+.khorus-shell { max-width: 58rem; margin: auto; padding: clamp(1rem, 4vw, 2rem); }
+h1 { margin: .35rem 0; color: #123a32; font: 600 clamp(2.15rem, 6vw, 4rem)/1.05 Georgia, serif; }
+.khorus-intro { max-width: 54ch; margin: .8rem 0 1.4rem; }
+
+.khorus-card {
+  padding: clamp(1rem, 4vw, 2.2rem);
+  border: 1px solid #d1dace;
+  border-radius: 1.75rem;
+  background: #fffdf7;
+  box-shadow: 0 12px 32px #123a3214;
+}
+
+.khorus-card-header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  justify-content: space-between;
+}
+
+.khorus-card-header h2 { margin: 0; color: #123a32; }
+.khorus-card-header p { margin: 0; color: #425e50; font-weight: 700; }
+.khorus-phrase, .khorus-reflection { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+
+.khorus-phrase {
+  padding: 1rem;
+  background: #e4eee3;
+  border-radius: 1rem;
+  font-size: clamp(1rem, 3vw, 1.22rem);
+  font-weight: 650;
+}
+
+.khorus-space { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: .28rem; }
+
+.khorus-card button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: .55rem .85rem;
+  border: 1px solid #688274;
+  border-radius: .65rem;
+  background: #fffdf7;
+  color: #164b3e;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.khorus-card button:hover { background: #e4eee3; }
+.khorus-card button[aria-pressed="true"] { background: #f7dfa0; color: #23352c; }
+.khorus-card button:focus-visible, .khorus-header a:focus-visible { outline: 3px solid #1d5e4d; outline-offset: 3px; }
+.khorus-status { min-height: 1.6rem; margin-bottom: .2rem; color: #425e50; }
+.khorus-status.khorus-erreur { color: #802e22; }
+
+.khorus-steps {
+  display: grid;
+  grid-template-columns: 3fr 1fr 3fr;
+  gap: .55rem;
+  margin: 1.15rem 0 .85rem;
+}
+
+.khorus-steps span { height: .65rem; border-radius: 10rem; background: #d1e0d2; }
+.khorus-steps .khorus-active { background: #1d5e4d; }
+
+.khorus-repere {
+  min-height: 6rem;
+  display: grid;
+  align-content: center;
+  padding: .85rem 1.05rem;
+  margin: 0 0 .8rem;
+  border-radius: 1rem;
+  background: #123a32;
+  color: #fff9e9;
+  font-size: clamp(1.25rem, 4vw, 1.9rem);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.khorus-card #avancer, .khorus-card #rejouer { background: #1d5e4d; color: #fffdf7; }
+.khorus-card #avancer:hover, .khorus-card #rejouer:hover { background: #164b3e; }
+.khorus-note { color: #425e50; font-size: .915rem; }

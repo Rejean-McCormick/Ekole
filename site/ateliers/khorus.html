@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr-CA" data-koa-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Khorus · La voix en rythme</title>
+  <link rel="stylesheet" href="/facet/tokens.css">
+  <link rel="stylesheet" href="./khorus.css">
+  <script src="./khorus.js" defer></script>
+</head>
+<body>
+  <a class="khorus-skip" href="#jeu">Aller au jeu</a>
+  <header class="khorus-header">
+    <a href="/eleve/?page=ateliers&amp;retour=annee-3">← Retour aux activités</a>
+    <span>Khorus</span>
+  </header>
+  <main class="khorus-shell" id="jeu">
+    <h1>La voix en rythme</h1>
+    <p class="khorus-intro">Découpe des phrases, puis lis-les à voix haute ou dans ta tête en suivant le guide visuel.</p>
+
+    <section class="khorus-card" aria-labelledby="phrase-title">
+      <header class="khorus-card-header">
+        <h2 id="phrase-title" tabindex="-1">Place ta pause</h2>
+        <p id="progression" aria-live="polite"></p>
+      </header>
+      <div id="decoupage">
+        <p id="consigne"></p>
+        <div class="khorus-phrase" id="phrase" role="group" aria-label="Endroits possibles pour la pause"></div>
+        <p id="feedback" class="khorus-status" role="status"></p>
+      </div>
+      <div id="lecture" hidden>
+        <div class="khorus-steps" id="segments" aria-hidden="true"></div>
+        <p id="repere" class="khorus-repere" aria-live="polite"></p>
+        <button type="button" id="avancer">Faire la pause</button>
+        <button type="button" id="reprendre">Relire du début</button>
+      </div>
+      <div id="fin" hidden>
+        <p>Quel geste t’a aidé à lire avec plus d’aisance?</p>
+        <div id="reflection" class="khorus-reflection" role="group" aria-label="Choisir un geste à retenir">
+          <button type="button" aria-pressed="false" data-tip="Au prochain essai, repère la virgule avant de lire.">Repérer la pause</button>
+          <button type="button" aria-pressed="false" data-tip="Au prochain essai, lis un groupe de mots à la fois.">Lire par groupes</button>
+          <button type="button" aria-pressed="false" data-tip="Au prochain essai, reprends la phrase au rythme qui te convient.">Relire à mon rythme</button>
+        </div>
+        <p id="conseil" class="khorus-status" role="status"></p>
+        <button type="button" id="rejouer">Rejouer</button>
+      </div>
+    </section>
+    <p class="khorus-note">Ce jeu se joue sans micro. Tes choix restent dans cette page.</p>
+    <noscript>Active JavaScript pour utiliser le guide visuel.</noscript>
+  </main>
+</body>
+</html>

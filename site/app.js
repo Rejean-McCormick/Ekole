@@ -10,6 +10,7 @@ const fetchJson=async(path)=>{const r=await fetch(path,{cache:'no-store'});if(!r
 let reviewedBanks=new Set();
 let universe=null;
 let pack, courses=new Map(), paths=new Map(), spek=null, graph=null, activities=null;
+let renderedSearch;
 const current=()=>new URLSearchParams(location.search);
 
 // Compagnons facultatifs : le catalogue appartient au paquet de contenu.
@@ -19,8 +20,9 @@ const COMPAGNON_CHOICE='ekole-demo-compagnon-choice-v2';
 function demoStorage(){try{return window.sessionStorage;}catch(_){return null;}}
 function demoCompagnonActif(){
  // Catalogue v2 explicitement activé par le pack : visible sans compte ni suivi personnel.
- if(!COMPAGNON_THEMES.length||base!=='/eleve/'||pack?.id!=='primaire-qc')return false;
+ if(!COMPAGNON_THEMES.length||base!=='/eleve/')return false;
  if(['ekole.personnages/2','ekole.personnages/3','ekole.personnages/4'].includes(window.EkolePersonnages.catalogue.format))return pack.personnages_compagnons_actifs===true;
+ if(pack?.id!=='primaire-qc')return false;
  // L’ancien pilote v1 reste volontairement réservé au serveur local.
  if(!['127.0.0.1','localhost','::1','[::1]'].includes(location.hostname))return false;
  const storage=demoStorage();if(!storage)return false;
@@ -64,9 +66,13 @@ function choixCompagnon(root){
  const freeCount=COMPAGNON_THEMES.filter(c=>c.mode_libre).length;
  const explanation=freeCount===COMPAGNON_THEMES.length?`${freeCount} rôles illustrés. Ton compagnon conserve le même portrait pendant les leçons.`:freeCount?`${freeCount} rôles illustrés en mode libre, avec des représentations variées. D’autres compagnons peuvent être proposés.`:'Choisis parmi les compagnons proposés.';
  add(section,'p','compagnon-note',explanation+' Ton choix est facultatif et gardé uniquement dans cet onglet.');
- const niveau=add(section,'label','compagnon-niveau-label','Année scolaire');
- const select=add(niveau,'select','compagnon-niveau');
- for(let i=1;i<=6;i++){const option=add(select,'option','',`${i}${i===1?'re':'e'} année`);option.value=String(i);option.selected=i===grade;}
+ const years=[...new Set(pack.parcours.map(path=>anneeParcours(path.id)).filter(Boolean))];
+ let select;
+ if(years.length>1){
+  const niveau=add(section,'label','compagnon-niveau-label','Année scolaire');
+  select=add(niveau,'select','compagnon-niveau');
+  for(const year of years){const option=add(select,'option','',`${year}${year===1?'re':'e'} année`);option.value=String(year);option.selected=year===grade;}
+ }
  const recherche=add(section,'label','compagnon-recherche-label','Chercher un compagnon-rôle');
  const filtre=add(recherche,'input','compagnon-recherche');filtre.type='search';filtre.placeholder='Ex. photographe, sorcière…';
  const grid=add(section,'div','compagnon-options');
@@ -80,9 +86,9 @@ function choixCompagnon(root){
   if(theme.mode_libre)bouton.classList.add('compagnon-option-libre');
   window.EkolePersonnages.companion(bouton,theme,grade,'neutre',Boolean(theme.mode_libre));
   add(bouton,'strong','',theme.nom);if(!theme.mode_libre)add(bouton,'span','compagnon-univers',theme.role_id?'Compagnon · rôle':'Compagnon');
-  bouton.addEventListener('click',()=>{enregistrerCompagnon(theme.id,Number(select.value));render();});
+  bouton.addEventListener('click',()=>{enregistrerCompagnon(theme.id,select?Number(select.value):grade);render();});
  }
- select.addEventListener('change',()=>{if(choisi){enregistrerCompagnon(choisi.id,Number(select.value));render();}});
+ select?.addEventListener('change',()=>{if(choisi){enregistrerCompagnon(choisi.id,Number(select.value));render();}});
  const actions=add(section,'div','compagnon-actions');
  const sans=add(actions,'button','compagnon-sans','Continuer sans compagnon');sans.type='button';
  sans.addEventListener('click',()=>{try{demoStorage()?.removeItem(COMPAGNON_CHOICE);}catch(_){}render();});
@@ -115,7 +121,7 @@ function getPathFor(id){
 function ctxLink(c,retour='',extra={}){return {cours:c,...(retour?{retour}:{}),...extra};}
 function activeReturn(q,c){const target=q.get('retour');return target&&paths.get(target)?.cours_ids.includes(c)?target:getPathFor(c);}
 function crumb(host,parts){const nav=add(host,'nav','breadcrumbs');nav.setAttribute('aria-label','Fil d’Ariane');parts.forEach((p,i)=>{if(i)add(nav,'span','divider-crumb','›');if(p.url){const x=add(nav,'a','',p.text);x.href=p.url;}else add(nav,'span','crumb-current',p.text);});}
-function pill(host,title){add(host,'span','chip',title);}
+function pill(host,title){return add(host,'span','chip',title);}
 function heading(host,title,lead='',eyebrow=''){if(eyebrow)add(host,'p','eyebrow',eyebrow);add(host,'h1','page-heading',title);if(lead)add(host,'p','intro',lead);}
 function buttonlink(host,label,params,cls='button-link'){return a(host,label,params,cls);}
 function coursePublicationLabel(c,compact=false){
@@ -128,8 +134,48 @@ function coursePublicationLabel(c,compact=false){
   ?(compact?'Découvrir la leçon →':state==='publication_fichier_locale'?'Leçon disponible localement · À vérifier avec un enseignant':'Leçon pilote · À vérifier avec un enseignant')
   :(compact?'Leçon élève en préparation →':'Leçon élève en préparation');
 }
-function card(host,c,retour=''){
- const x=a(host,'',ctxLink(c.id,retour),'card');const meta=add(x,'div','card-meta');pill(meta,c.discipline);
+const subjectAppearances=[
+ {name:/^math/,icon:'math',family:'stem'},
+ {name:/\b(langues?|francais|anglais|linguistique|language|french|english)\b/,icon:'languages',family:'languages'},
+ {name:/\b(drame|drama|dramatique|theatre)\b/,icon:'theatre',family:'arts'},
+ {name:/\b(arts-plastiques|visual-arts|dessin)\b/,icon:'palette',family:'arts'},
+ {name:/\b(danse|dance)\b/,icon:'move',family:'arts'},
+ {name:/\b(musique|music)\b/,icon:'music',family:'arts'},
+ {name:/\b(education-physique|physical-education|sante|health)\b/,icon:'move',family:'movement'},
+ {name:/\b(geographie|geography|histoire|history|social-studies|univers-social)\b/,icon:'globe',family:'society'},
+ {name:/\b(citoyennete|citizenship|culture)\b/,icon:'people',family:'society'},
+ {name:/\b(sciences?|technologie|technology)\b/,icon:'flask',family:'stem'},
+];
+function subjectAppearance(discipline){
+ const name=slug(discipline||'');
+ return subjectAppearances.find(subject=>subject.name.test(name))||{icon:'book',family:'neutral'};
+}
+function card(host,c,retour='',featured=false){
+ const x=a(host,'',ctxLink(c.id,retour),'card');
+ const subject=subjectAppearance(c.discipline);
+ x.dataset.subjectFamily=subject.family;
+ if(featured){
+  const cover=add(x,'div','campus-card-cover');cover.hidden=true;cover.setAttribute('aria-hidden','true');
+  const theme=selectedPastoralStyle()?.id || selectedUniverse()?.id;
+  approvedImages(c.id,theme).then(items=>{
+   if(!items.length||!cover.isConnected)return;
+   const themed=items.filter(item=>item.theme_source===theme);
+   const preferred=themed.length?themed:items;
+   const art=preferred.find(item=>item.placement==='decouvrir')||preferred[0];
+   const choices=[art,...items.filter(item=>item.url!==art.url)];
+   const image=add(cover,'img');image.alt='';image.decoding='async';
+   image.addEventListener('load',()=>{cover.hidden=false;});
+   image.addEventListener('error',()=>{
+    if(next<choices.length)image.src=choices[next++].url;
+    else cover.remove();
+   });
+   let next=1;
+   image.src=art.url;
+  });
+ }
+ const meta=add(x,'div','card-meta');
+ const badge=pill(meta,c.discipline);
+ if(c.discipline)window.EkoleIcons?.prepend(badge,subject.icon);
  add(x,'strong','card-title',c.titre);add(x,'p','card-description',c.objectif||'Objectif à préciser');add(x,'span','card-next',coursePublicationLabel(c,true));
  return x;
 }
@@ -139,6 +185,15 @@ function selectedUniverse(){
  let saved;
  try{saved=sessionStorage.getItem('ekole-univers');}catch(_){}
  return universe.themes.find(item=>item.id===saved)||universe.themes.find(item=>item.id===universe.default);
+}
+function universeCompanion(theme){
+ const id=window.EkolePersonnages.choiceId(theme.companion);
+ return COMPAGNON_THEMES.find(companion=>companion.id===id);
+}
+function chooseUniverse(theme){
+ try{sessionStorage.setItem('ekole-univers',theme.id);}catch(_){}
+ const companion=universeCompanion(theme);
+ if(companion&&!lireCompagnon())enregistrerCompagnon(companion.id,niveauPage());
 }
 function pickUniverse(root){
  const theme=selectedUniverse();
@@ -150,16 +205,62 @@ function pickUniverse(root){
  for(const item of universe.themes){const option=add(menu,'option','',item.name);option.value=item.id;}
  menu.value=theme.id;
  menu.addEventListener('change',()=>{
-  try{sessionStorage.setItem('ekole-univers',menu.value);}catch(_){}
   const chosen=universe.themes.find(item=>item.id===menu.value);
-  if(chosen?.companion&&!lireCompagnon())enregistrerCompagnon(chosen.companion,niveauPage());
+  if(!chosen)return;
+  chooseUniverse(chosen);
   if(current().get('vue')==='activite'){
    const next=current();next.delete('activite');location.search=next.toString();
   }else location.reload();
  });
  add(box,'p','hint',theme.intro);
- a(box,'Jouer un rôle dans cet univers',{page:'parcours-roles',univers:theme.id},'button-link');
- if(current().get('page')!=='parcours')a(box,'Choisir aussi un compagnon',{page:'parcours'});
+ const actions=add(box,'div','quick-actions');
+ if(theme.mission)a(actions,'Jouer un rôle dans cet univers',{page:'parcours-roles',univers:theme.id},'button-link');
+ if(demoCompagnonActif()&&current().get('page')!=='parcours')a(actions,'Choisir aussi un compagnon',{page:'parcours'});
+}
+function annualUniverses(root,path){
+ const theme=selectedUniverse();
+ if(!theme)return;
+ const section=add(root,'section','lesson-panel campus-universes');
+ section.id='univers-et-personnages';
+ section.setAttribute('aria-labelledby','titre-univers-et-personnages');
+ const title=add(section,'h2','section-title','Univers et personnages');
+ title.id='titre-univers-et-personnages';
+ const currentTheme=add(section,'div','campus-universe-current');
+ const companion=universeCompanion(theme);
+ if(companion)window.EkolePersonnages.companion(currentTheme,companion,3,'neutre',true);
+ const label=add(currentTheme,'div');
+ add(label,'h3','',theme.name);
+ add(label,'p','',theme.intro);
+ if(companion)add(label,'p','hint',companion.nom);
+
+ const actions=add(section,'div','quick-actions');
+ if(theme.mission)a(actions,'Jouer un rôle dans cet univers',{page:'parcours-roles',univers:theme.id},'button-link');
+ if(path.cours_ids.includes('qc-pri-ma-009')){
+  buttonlink(actions,'Essayer le défi de partage',ctxLink('qc-pri-ma-009',path.id,{vue:'activite'}));
+ }
+ const themes=add(section,'details','campus-universe-options');
+ add(themes,'summary','','Changer d’univers');
+ const grid=add(themes,'div','campus-universe-grid');
+ for(const item of universe.themes){
+  const choice=add(grid,'button','campus-universe-choice');
+  choice.type='button';
+  choice.setAttribute('aria-pressed',String(item.id===theme.id));
+  const guide=universeCompanion(item);
+  if(guide)window.EkolePersonnages.companion(choice,guide,3);
+  add(choice,'span','',item.name);
+  choice.addEventListener('click',async()=>{
+   chooseUniverse(item);
+   await render();
+   $('#univers-et-personnages .campus-universe-options > summary')?.focus();
+  });
+ }
+ if(demoCompagnonActif()){
+  const characters=add(section,'details','campus-universe-options');
+  add(characters,'summary','','Choisir mon compagnon');
+  characters.addEventListener('toggle',()=>{
+   if(characters.open&&!characters.querySelector('.compagnon-choix'))choixCompagnon(characters);
+  });
+ }
 }
 async function universeForCourse(root,course,retour){
  const theme=selectedUniverse();
@@ -194,33 +295,140 @@ function pathsHome(root){
  for(const p of all){const x=a(list,'',{parcours:p.id},'path-card');add(x,'span','eyebrow',p.id===featured?'À découvrir':'Parcours');add(x,'strong','',p.titre);add(x,'span','hint',p.cours_ids.length+' cours');}
  if(!pack.parcours.length)add(root,'p','empty','Aucun parcours disponible dans ce dépôt.');
 }
+function campusHero(root,overline,title,description,kind=''){
+ const hero=add(root,'section',`facet-hero campus-hero ${kind}`);
+ const copy=add(hero,'div','facet-hero-copy campus-copy');
+ add(copy,'p','campus-overline',overline);
+ add(copy,'h1','page-heading campus-title',title);
+ add(copy,'p','campus-lead',description);
+ const art=add(hero,'div','campus-art');
+ const image=add(art,'img');
+ image.alt='';image.width=1280;image.height=720;
+ image.sizes='(max-width: 730px) 92vw, 560px';
+ image.srcset='/media/campus-ekole-720.webp 720w, /media/campus-ekole.webp 1280w';
+ image.src='/media/campus-ekole.webp';image.fetchPriority='high';image.decoding='async';
+ return copy;
+}
+function campusDoor(list,href,title,description,icon){
+ const door=add(list,'a','facet-destination campus-door');door.href=href;
+ const mark=add(door,'span','campus-mark');mark.setAttribute('aria-hidden','true');
+ window.EkoleIcons?.prepend(mark,icon);
+ const label=add(door,'span','campus-door-label');
+ add(label,'strong','',title);add(label,'small','',description);
+ add(door,'span','campus-door-arrow','→').setAttribute('aria-hidden','true');
+}
+function ateliersCreatifs(root){
+ crumb(root,[{text:'3e année',url:url({parcours:'annee-3'})},{text:'Ateliers créatifs'}]);
+ heading(root,'Ateliers créatifs','Invente un personnage, joue avec ta voix ou compose une palette.');
+ const choices=[
+  {id:'karacter',name:'Karacter',title:'Invente un personnage',icon:'theatre',portrait:'libre-redacteur-presenter'},
+  {id:'khorus',name:'Khorus',title:'La voix en rythme',icon:'music',portrait:'libre-musicien-expliquer'},
+  {id:'kolor',name:'Kolor',title:'Compose une palette',icon:'palette',portrait:'libre-peintre-aider'},
+ ];
+ const list=add(root,'div','creative-ateliers');
+ for(const {id,name,title,icon,portrait} of choices){
+  const link=add(list,'a','creative-atelier');
+  link.href=`/ateliers/${id}.html`;
+  const picture=add(link,'div','creative-atelier-art');
+  const image=add(picture,'img');
+  image.src=`/api/personnages/image/${portrait}`;
+  image.alt='';
+  image.decoding='async';
+  const label=add(link,'div','creative-atelier-copy');
+  const nameLabel=add(label,'span','creative-atelier-name',name);
+  window.EkoleIcons?.prepend(nameLabel,icon);
+  add(label,'h2','',title);
+  add(label,'span','creative-atelier-cta','Ouvrir l’atelier →').setAttribute('aria-hidden','true');
+ }
+}
 function home(root){
- const featured=paths.get(pack.parcours_mis_en_avant);
- if(featured){crumb(root,[{text:'Accueil'}]);heading(root,`Bonjour, bienvenue dans ${pack.nom}`,'Commence par choisir une activité ou retrouve ton parcours.');
+ const featured=paths.get(pack.parcours_mis_en_avant)||pack.parcours[0];
+ const copy=campusHero(root,'Espace apprenant','Bienvenue à Ékole',
+  featured?'Choisis un cours, explore une notion et essaie-la à ton rythme.':pack.description||'Retrouve les ressources pédagogiques du portail.');
+ if(featured){
+  buttonlink(copy,`Parcours · ${featured.titre} →`,{parcours:featured.id},'button-link primary campus-cta');
+  add(copy,'p','campus-meta',`${featured.cours_ids.length} cours dans ce parcours`);
+ }
+ const doors=add(root,'nav','facet-destinations campus-doors');doors.setAttribute('aria-label','Espaces pédagogiques');
+ campusDoor(doors,url({page:'parcours'}),'Parcours','Choisir un niveau','route');
+ campusDoor(doors,url({page:'cours'}),'Bibliothèque','Rechercher une notion','book');
+ if(pack.micro_mondes)campusDoor(doors,'/eleve/mondes-v12/','Micro-mondes','Manipuler et expérimenter','blocks');
+ else if(pack.portail_spek)campusDoor(doors,url({page:'portail-spek'}),'Pages de l’école','Lire les fiches du portail','document');
+ else if(graph)campusDoor(doors,url({page:'carte'}),'Carte des notions','Explorer les liens','network');
+ else if(base==='/eleve/')campusDoor(doors,url({page:'missions'}),'Missions démo','Découvrir les activités par rôle','spark');
+ if(!featured)add(root,'p','empty','Aucun parcours n’est encore publié.');
  pickUniverse(root);
  presenterCompagnon(root,'Salut ! Découvrons une notion à ton rythme.','saluer');
- const hero=add(root,'section','feature-hero');add(hero,'span','eyebrow','Parcours mis en avant');add(hero,'h2','',featured.titre);
- add(hero,'p','',`${featured.cours_ids.length} cours organisés par matière. Tu peux explorer une notion à ton rythme.`);
- buttonlink(hero,`Explorer la ${featured.titre} →`,{parcours:featured.id},'button-link primary');
- }else heading(root,'Bienvenue',pack.description||'');
- add(root,'h2','section-title','Autres parcours');const grid=add(root,'div','path-cards');for(const p of pack.parcours){if(featured&&p.id===featured.id)continue;const item=a(grid,'',{parcours:p.id},'path-card');add(item,'strong','',p.titre);add(item,'span','hint',`${p.cours_ids.length} cours`);}
- if(!pack.parcours.length)add(root,'p','empty','Aucun parcours n’est encore publié.');
- const disclaimer=add(root,'p','disclaimer',`Contenus : ${pack.statut||'statut non précisé'}. Ce portail ne déclare aucune validation pédagogique.`);
+ const others=pack.parcours.filter(p=>p.id!==featured?.id);
+ if(others.length){
+  add(root,'h2','section-title','Autres parcours');
+  const grid=add(root,'div','path-cards');
+  for(const p of others){const item=a(grid,'',{parcours:p.id},'path-card');add(item,'strong','',p.titre);add(item,'span','hint',`${p.cours_ids.length} cours`);}
+ }
+ add(root,'p','disclaimer',`Contenus : ${pack.statut||'statut non précisé'}. Ce portail ne déclare aucune validation pédagogique.`);
+}
+function pathActions(host,p){
+ if(p.id!==pack.parcours_mis_en_avant&&!graph)return;
+ const actions=add(host,'div','facet-actions campus-path-actions');
+ if(p.id===pack.parcours_mis_en_avant){
+  const spekLink=buttonlink(actions,spek?.seances?'Plan des 36 semaines':'Explorer les fiches Spek',
+    {parcours:p.id,vue:'spek'},'button-link');
+  window.EkoleIcons?.prepend(spekLink,'document');
+ }
+ if(graph){
+  const map=buttonlink(actions,'Carte des connaissances',{parcours:p.id,vue:'carte'},'button-link');
+  window.EkoleIcons?.prepend(map,'network');
+ }
+ if(spek?.seances&&selectedUniverse()&&!current().has('vue')){
+  const universes=add(actions,'a','button-link','Univers et personnages');
+  universes.href='#univers-et-personnages';
+  window.EkoleIcons?.prepend(universes,'people');
+ }
 }
 function pathPage(root,p){
+ const v=current().get('vue');
+ if(v==='spek'||v==='carte'){
+  crumb(root,[{text:'Accueil',url:'./'},{text:p.titre,url:url({parcours:p.id})},
+   {text:v==='spek'?'Fiches Spek':'Carte des connaissances'}]);
+  heading(root,p.titre,`${p.cours_ids.length} cours`);
+  pathActions(root,p);
+  if(v==='spek')renderSpek(root,p);else renderGraph(root,null,p.id);
+  return;
+ }
  crumb(root,[{text:'Accueil',url:'./'},{text:p.titre}]);
- heading(root,p.titre,`${p.cours_ids.length} cours · Choisis une matière, puis une notion.`,'Mon parcours');
+ const copy=campusHero(root,'Mon parcours',p.titre,'Choisis une matière, puis une notion.','campus-hero--path');
+ add(copy,'p','campus-meta',`${p.cours_ids.length} cours`);
+ pathActions(copy,p);
+ if(spek?.seances&&p.id===pack.parcours_mis_en_avant)annualUniverses(root,p);
  presenterCompagnon(root,'Je t’accompagne pendant ce parcours.','presenter');
- if(p.id===pack.parcours_mis_en_avant||graph){const actions=add(root,'div','quick-actions');if(p.id===pack.parcours_mis_en_avant)buttonlink(actions,'Explorer les fiches Spek',{parcours:p.id,vue:'spek'},'button-link');if(graph)buttonlink(actions,'Carte des connaissances',{parcours:p.id,vue:'carte'},'button-link');}
- const q=current(),v=q.get('vue');if(v==='spek'){renderSpek(root,p);return;}if(v==='carte'){renderGraph(root,null,p.id);return;}
  const featured=(p.cours_ids.length>0&&p.id===pack.parcours_mis_en_avant?(pack.cours_a_decouvrir||[]).filter(id=>p.cours_ids.includes(id)):[]);
- if(featured.length){const section=add(root,'section','featured-lessons');add(section,'h2','section-title','Trois notions pour commencer');
- const grid=add(section,'div','cards');featured.forEach(id=>card(grid,courses.get(id),p.id));}
- add(root,'h2','section-title','Toutes les matières');add(root,'p','hint','Ouvre seulement la matière qui t’intéresse. Les autres restent rangées.');
+ if(featured.length){const section=add(root,'section','featured-lessons');add(section,'h2','section-title','Pour commencer');
+ const grid=add(section,'div','cards campus-featured-cards');featured.forEach(id=>card(grid,courses.get(id),p.id,true));}
+ add(root,'h2','section-title','Toutes les matières');
  const groups=grouping(p.cours_ids.filter(id=>!featured.includes(id)));const chips=add(root,'nav','subject-nav');chips.setAttribute('aria-label','Choisir une matière');
- for(const [domain] of groups){const href=add(chips,'a','subject-chip',domain);href.href='#matiere-'+slug(domain);href.addEventListener('click',()=>{const elem=document.getElementById('matiere-'+slug(domain));if(elem)elem.open=true;});}
+ for(const [domain] of groups){
+  const id='matiere-'+slug(domain);
+  const subject=subjectAppearance(domain);
+  const link=add(chips,'a','subject-chip',domain);link.href='#'+id;link.dataset.subjectFamily=subject.family;
+  window.EkoleIcons?.prepend(link,subject.icon);
+  link.addEventListener('click',event=>{
+   if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   const section=document.getElementById(id);
+   if(!section)return;
+   event.preventDefault();
+   section.open=true;
+   if(location.hash!==link.hash)history.pushState(history.state,'',link.hash);
+   section.scrollIntoView({block:'start'});
+   section.querySelector('summary').focus({preventScroll:true});
+  });
+ }
  for(const [domain,arr] of groups){const sec=add(root,'details','subject-section');sec.id='matiere-'+slug(domain);
- const summary=add(sec,'summary','section-head');add(summary,'span','subject-title',domain);add(summary,'span','count',arr.length+' cours');
+ const subject=subjectAppearance(domain);
+ sec.dataset.subjectFamily=subject.family;sec.open=location.hash==='#'+sec.id;
+ const summary=add(sec,'summary','section-head');
+ const title=add(summary,'span','subject-title',domain);
+ window.EkoleIcons?.prepend(title,subject.icon);
+ add(summary,'span','count',arr.length+' cours');
  const grid=add(sec,'div','cards');for(const c of arr)card(grid,c,p.id);
  }
 }
@@ -278,14 +486,21 @@ async function pickIconikTheme(root,cid){
  menu.addEventListener('change',()=>{try{sessionStorage.setItem('ekole-iconik-visuel',menu.value);}catch(_){}location.reload();});
  add(section,'p','hint','Variantes intégrées au catalogue · Le contenu pédagogique demeure identique.');
 }
+async function approvedImages(cid,theme){
+ const suffix=theme?'?theme='+encodeURIComponent(theme):'';
+ try{
+  const data=await fetchJson('/api/visuels/'+encodeURIComponent(cid)+'.json'+suffix);
+  return Array.isArray(data.visuels)?data.visuels:[];
+ }catch(_){return [];}
+}
 async function showApprovedImages(host,cid,index){
  const theme=selectedPastoralStyle()?.id || iconikVisualTheme || selectedUniverse()?.id;
- const suffix=theme?'?theme='+encodeURIComponent(theme):'';
- let data;try{data=await fetchJson('/api/visuels/'+encodeURIComponent(cid)+'.json'+suffix);}catch(_){return;}
+ const images=await approvedImages(cid,theme);
  const placement=index<2?'decouvrir':index<4?'explorer':'essayer';
- for(const item of (data.visuels||[]).filter(v=>v.placement===placement)){
+ for(const item of images.filter(v=>v.placement===placement)){
   const fig=add(host,'figure','lesson-illustration');const image=add(fig,'img');
-  image.src=item.url;image.alt=item.alt||'Illustration';image.loading='lazy';
+  image.alt=item.alt||'Illustration';image.loading='lazy';
+  image.addEventListener('error',()=>fig.remove(),{once:true});image.src=item.url;
   add(fig,'figcaption','hint',item.alt||'');
  }
 }
@@ -304,6 +519,7 @@ async function detail(root,c){
  if(c.fiche_decouverte){
   const discovery=add(tabs,'a','tab','Fiche de découverte');
   discovery.href='/notions-spek/'+encodeURIComponent(c.id)+'/fr/index.html';
+  window.EkoleIcons?.prepend(discovery,'document');
  }
  const openBank=reviewedBanks.has(c.id);
  let savedBank=false;
@@ -312,12 +528,27 @@ async function detail(root,c){
  if(c.micro_mondes){
   const practice=add(tabs,'a','tab','Micro-mondes');
   practice.href='/eleve/mondes-v12/?'+new URLSearchParams({cours:c.id});
+  window.EkoleIcons?.prepend(practice,'blocks');
  }
- [['lecon','La leçon'],...(activities?.activites?.some(x=>x.cours_id===c.id)?[['pratique','Je pratique']]:[]),...(c.activite_locale?[['activite','Activité pilote']]:[]),['spek','Fiches Spek'],...(graph?[['carte','Carte des liens']]:[])].forEach(([k,label])=>{const x=a(tabs,label,ctxLink(c.id,retour,k==='lecon'?{}:{vue:k}),'tab'+((mode||'lecon')===k?' selected':''));if((mode||'lecon')===k)x.setAttribute('aria-current','page');});
+ const views=[['lecon','La leçon','book']];
+ if(spek?.seances?.[c.id]?.length)views.push(['seances','Séances','document']);
+ if(activities?.activites?.some(x=>x.cours_id===c.id))views.push(['pratique','Je pratique','pencil']);
+ if(c.activite_locale)views.push(['activite','Exercice','pencil']);
+ views.push(['spek','Fiches Spek','document']);
+ if(graph)views.push(['carte','Carte des liens','network']);
+ for(const [key,label,icon] of views){
+  const selected=(mode||'lecon')===key;
+  const tab=a(tabs,label,ctxLink(c.id,retour,key==='lecon'?{}:{vue:key}),'tab'+(selected?' selected':''));
+  if(selected)tab.setAttribute('aria-current','page');
+  window.EkoleIcons?.prepend(tab,icon);
+ }
  if(mode==='banque'&&(openBank||savedBank)){renderReviewedBank(root,c,openBank);return;}
+ if(mode==='seances'&&spek?.seances?.[c.id]?.length){renderAnnualSessions(root,c,retour);return;}
  if(mode==='activite'&&c.activite_locale){await renderLocalActivity(root,c,retour);return;}
  if(mode==='pratique'){renderPractice(root,c);return;}if(mode==='spek'){renderSpek(root,group||null,c.id);return;}if(mode==='carte'){renderGraph(root,c.id,retour);return;}
  const summary=add(root,'div','course-objective');add(summary,'strong','','Ce que je vais apprendre');add(summary,'p','',c.objectif||'Objectif non renseigné');
+ if(spek?.seances?.[c.id]?.length)buttonlink(summary,'Voir les séances et les exercices',
+  ctxLink(c.id,retour,{vue:'seances'}),'button-link');
  let data;try{data=await fetchJson('/api/cours/'+encodeURIComponent(c.id)+'.json');}catch(e){add(root,'p','warning',e.message);return;}
  if(data.id!==c.id||!Array.isArray(data.modules)){add(root,'p','warning','Modules indisponibles ou incorrects.');return;}
  if(!data.modules.length){
@@ -344,6 +575,7 @@ async function detail(root,c){
  const reading=add(body,'div','lesson-reading-text');
  const note=add(reading,'p','lesson-context','Lis une partie à la fois. Tu peux revenir aux autres étapes avec les boutons ci-dessous.');
  renderMarkdown(reading,mod.texte||'',{course:c.id,retour,moduleIds:data.modules.map(m=>m.id)});
+ window.EkoleLearningInteractions?.render(panel,{courseId:c.id,moduleId:mod.id});
  const controls=add(root,'nav','step-controls');controls.setAttribute('aria-label','Navigation dans les étapes');
  if(index>0)buttonlink(controls,'← Étape précédente',ctxLink(c.id,retour,{module:data.modules[index-1].id}),'button-link');
  else add(controls,'span','hint','Début du cours');
@@ -352,13 +584,53 @@ async function detail(root,c){
  /* Aucune note ni critère enseignant dans l’interface ou le DOM de l’élève. */
 }
 function introNotice(root,msg){add(root,'p','review-note',msg);}
+
+function renderAnnualSessions(root,course,retour){
+ const items=spek.seances[course.id];
+ const selection=current().get('seance');
+ const session=items.find(item=>item.id===selection);
+ const params=ctxLink(course.id,retour,{vue:'seances'});
+ if(!session){
+  add(root,'h2','section-title','Séances');
+  const list=add(root,'div','spek-list');
+  for(const item of items){
+   const link=a(list,'',{...params,seance:item.id},'spek-item');
+   add(link,'strong','',item.titre);
+   add(link,'span','hint',`Semaine ${item.semaine} · ${item.duree} min`);
+   add(link,'span','',item.objectif);
+  }
+  return;
+ }
+ buttonlink(root,'← Toutes les séances du cours',params,'back-link');
+ const panel=add(root,'article','lesson-panel');
+ const language=course.id.startsWith('qc-pri-ale-')?'en':'fr-CA';
+ add(panel,'h2','lesson-title',session.titre).lang=language;
+ add(panel,'p','hint',`Semaine ${session.semaine} · ${session.duree} min`);
+ add(panel,'p','',session.objectif).lang=language;
+ add(panel,'h3','','Matériel');
+ const supply=add(panel,'ul');
+ supply.lang=language;
+ for(const item of session.materiel)add(supply,'li','',item);
+ const blocks=[['Exemple guidé','modelage'],['À toi de pratiquer','pratique'],
+               ['Défi à réaliser','transfert'],['Ce que je vérifie','critere']];
+ for(const [label,key] of blocks){
+  add(panel,'h3','',label);
+  renderMarkdown(panel,session[key],null);
+  panel.lastElementChild.lang=language;
+ }
+ const actions=add(panel,'div','step-controls');
+ buttonlink(actions,'Faire l’exercice',ctxLink(course.id,retour,{vue:'activite',activite:session.activite}),
+  'button-link primary');
+ buttonlink(actions,'Remettre le défi',ctxLink(course.id,retour,{vue:'activite',mode:'bilan',activite:session.activite}));
+}
+
 function renderSpek(root,p,courseId=''){
  const returnPath=p?.id||pack.parcours_mis_en_avant;
- add(root,'h2','section-title','Fiches Spek · propositions');
+ add(root,'h2','section-title',spek?.seances?spek.titre:'Fiches Spek · propositions');
  const scoped=courses.get(courseId);
- if(scoped?.activites_locales?.some(item=>item.spek)){
+ if(scoped?.activites_locales?.some(item=>item.spek&&!item.seance)){
   const section=add(root,'div','spek-list');
-  for(const item of scoped.activites_locales.filter(item=>item.spek)){
+  for(const item of scoped.activites_locales.filter(item=>item.spek&&!item.seance)){
    const path='/apercus-spek/'+encodeURIComponent(item.id)+'/';
    for(const [lang,label] of [['fr','Français'],['en','English']]){
     const link=add(section,'a','spek-item',item.titre+' · '+label);
@@ -368,7 +640,8 @@ function renderSpek(root,p,courseId=''){
  }
  if(!spek){if(!scoped?.activites_locales?.length)add(root,'p','empty','Aucune fiche Spek n’est fournie par ce dépôt.');return;}
  introNotice(root,spek.avertissement||'Fiches à valider.');
- const relevant=spek.semaines.filter(s=>!courseId||s.correspondances.some(c=>c.id===courseId));
+ const relevant=spek.semaines.filter(s=>!courseId||s.correspondances.some(c=>c.id===courseId)
+  ||s.seances?.some(session=>session.cours===courseId));
  if(!relevant.length){add(root,'p','empty','Aucune fiche Spek reliée à ce cours pour le moment.');if(courseId)buttonlink(root,'Voir toutes les fiches Spek',{parcours:returnPath,vue:'spek'});return;}
  const pick=current().get('fiche');const currentWeek=relevant.find(s=>s.id===pick);
  if(currentWeek){buttonlink(root,'← Toutes les fiches',courseId?ctxLink(courseId,returnPath,{vue:'spek'}):{parcours:returnPath,vue:'spek'},'back-link');
@@ -376,6 +649,24 @@ function renderSpek(root,p,courseId=''){
  const content=add(root,'article','spek-sheet');
  for(const [label,key] of [['Objectif','objectif'],['Préalables','prerequis'],['Déroulement','etapes'],['Je fais le point','reflexion']]){
  if(currentWeek[key]?.length){add(content,'h4','',label);const lst=add(content,'ul','');currentWeek[key].forEach(t=>add(lst,'li','',t));}}
+ if(currentWeek.routines?.length){
+  add(content,'h4','','Routines de la semaine');
+  const list=add(content,'ul');
+  for(const routine of currentWeek.routines){
+   const line=add(list,'li');add(line,'strong','',routine.titre+' · ');add(line,'span','',routine.consigne);
+  }
+ }
+ if(currentWeek.seances?.length){
+  add(content,'h4','','Séances prévues');
+  const list=add(content,'div','spek-list');
+  for(const item of currentWeek.seances){
+   const found=courses.get(item.cours);
+   if(!found)continue;
+   const link=a(list,'',ctxLink(item.cours,returnPath,{vue:'seances',seance:item.id}),'spek-item');
+   add(link,'strong','',item.titre);
+   add(link,'span','hint',found.discipline+' · '+item.duree+' min');
+  }
+ }
  const ul=add(content,'div','spek-related');for(const c of currentWeek.correspondances){const found=courses.get(c.id);
  if(found)buttonlink(ul,'Aller à la leçon : '+found.titre,ctxLink(c.id,returnPath),'button-link');}
  if(currentWeek.limites?.length){const warn=add(content,'p','review-note',currentWeek.limites.join(' '));}
@@ -536,27 +827,43 @@ async function main(){try{
    document.documentElement.dataset.ekoleStyle=universe.style;
   }catch(_){}
  }
- if(graph){const nav=document.querySelector('.header nav');if(nav)a(nav,'Carte des notions',{page:'carte'});}
- if(pack.micro_mondes){
-  const nav=document.querySelector('.header nav');
-  if(nav)add(nav,'a','','Micro-mondes').href='/eleve/mondes-v12/';
+ const nav=$('#campus-navigation');
+ if(graph&&nav){
+  const link=a(nav,'Carte des notions',{page:'carte'});
+  window.EkoleIcons?.prepend(link,'network');
  }
- if(pack.portail_spek){
-  const nav=document.querySelector('.header nav');
-  if(nav)a(nav,'Pages de l’école',{page:'portail-spek'});
+ if(pack.micro_mondes&&nav){
+  const worlds=add(nav,'a','','Micro-mondes');
+  worlds.href='/eleve/mondes-v12/';
+  window.EkoleIcons?.prepend(worlds,'blocks');
+ }
+ if(pack.portail_spek&&nav){
+  const link=a(nav,'Pages de l’école',{page:'portail-spek'});
+  window.EkoleIcons?.prepend(link,'document');
+ }
+ if(pack.ateliers_creatifs===true&&nav&&base==='/eleve/'){
+  const link=a(nav,'Ateliers créatifs',{page:'ateliers',retour:'annee-3'});
+  window.EkoleIcons?.prepend(link,'palette');
  }
  $('#ensemble').textContent=pack.nom;$('#ensembleDescription').textContent=pack.description||'';
  $('#sidebarCount').textContent=pack.cours.length+' cours · '+pack.parcours.length+' parcours';document.title=pack.nom+' — Ekole';
  const sel=$('#domain');for(const d of [...new Set(pack.cours.map(c=>c.discipline))].sort((a,b)=>a.localeCompare(b,'fr'))){const o=add(sel,'option','',d);o.value=d;}
  $('#search').addEventListener('input',()=>{history.replaceState(null,'',url({page:'cours'}));render();});
  $('#domain').addEventListener('change',()=>{history.replaceState(null,'',url({page:'cours'}));render();});
- window.addEventListener('popstate',render);await render();
+ window.addEventListener('popstate',()=>{
+  if(renderedSearch!==location.search){render();return;}
+  const section=document.getElementById(location.hash.slice(1));
+  if(section?.matches('details.subject-section'))section.open=true;
+ });
+ await render();
  }catch(e){const root=$('#main');root.replaceChildren();heading(root,'Chargement impossible');add(root,'p','warning',e.message);}}
-async function render(){const root=$('#main');root.replaceChildren();try{synchroniserNiveau();const q=current();const course=q.get('cours'),path=q.get('parcours');
+async function render(){const root=$('#main');renderedSearch=location.search;root.replaceChildren();try{synchroniserNiveau();const q=current();const course=q.get('cours'),path=q.get('parcours');
+ updateCampusNavigation(q);
  if(q.get('page')==='carte'){crumb(root,[{text:'Accueil',url:base},{text:'Carte des notions'}]);renderGraph(root,null);}
  else if(q.get('page')==='portail-spek'&&pack.portail_spek){await renderPortalPages(root);}
+ else if(q.get('page')==='ateliers'&&pack.ateliers_creatifs===true&&base==='/eleve/'){ateliersCreatifs(root);}
  else if(q.get('page')==='parcours-roles'&&window.EkoleParcoursRoles){await window.EkoleParcoursRoles.render(root);}
- else if(q.get('page')==='missions'){await window.EkoleMissions.render(root);}
+ else if(q.get('page')==='missions'){await window.EkoleMissions.render(root,{compilationAkorKamel:pack.compilation_akor_kamel===true});}
  else if(course){const c=courses.get(course);if(!c)throw Error('Cours introuvable');await detail(root,c);}
  else if(path){const p=paths.get(path);if(!p)throw Error('Parcours introuvable');pathPage(root,p);}
  else if(q.get('page')==='cours')catalog(root);else if(q.get('page')==='parcours')pathsHome(root);else home(root);
@@ -593,6 +900,41 @@ function renderMarkdown(host,text,context){const wrap=add(host,'div','markdown')
  if(buf.length)add(wrap,'p').innerHTML=inlineMarkdown(buf.join(' '),context);else i++;
  }
 }
+function updateCampusNavigation(query){
+ let section=query.get('page');
+ if(section==='parcours-roles')section='missions';
+ if(!section){
+  if(query.has('parcours')||query.has('retour'))section='parcours';
+  else section=query.has('cours')?'cours':'';
+ }
+ for(const link of document.querySelectorAll('#campus-navigation > a')){
+  const target=new URL(link.href);
+  if(target.pathname===base&&(target.searchParams.get('page')||'')===section){
+   link.setAttribute('aria-current',target.search===location.search?'page':'location');
+  }else{
+   link.removeAttribute('aria-current');
+  }
+ }
+}
+
+function initCampusMenu(){
+ const button=$('.campus-menu');
+ const nav=$('#campus-navigation');
+ if(!button||!nav)return;
+ button.hidden=false;
+ window.EkoleIcons?.prepend(button,'menu');
+ for(const link of nav.querySelectorAll('[data-campus-icon]')){
+  window.EkoleIcons?.prepend(link,link.dataset.campusIcon);
+ }
+ nav.dataset.collapsed='true';
+ button.addEventListener('click',()=>{
+  const expanded=button.getAttribute('aria-expanded')==='true';
+  button.setAttribute('aria-expanded',String(!expanded));
+  nav.dataset.collapsed=String(expanded);
+ });
+}
+
+initCampusMenu();
 main();
 
 /* kOA : choix par rôle pour les illustrations libres */

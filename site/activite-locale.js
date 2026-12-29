@@ -36,11 +36,12 @@ function showInvitationGroups(section, view) {
 }
 
 async function renderLocalActivity(root, course, retour) {
- const locale = current().get('langue') === 'en' ? 'en' : 'fr-CA';
  const mode = current().get('mode') === 'bilan' ? 'bilan' : 'pratique';
- const options = course.activites_locales || [];
- const selected = options.find(item => item.id === current().get('activite')) || options[0];
+ const available = course.activites_locales || [];
+ const options = available.filter(item => !item.seance);
+ const selected = available.find(item => item.id === current().get('activite')) || options[0] || available[0];
  if (!selected) return;
+ const locale = selected.locale || (current().get('langue') === 'en' ? 'en' : 'fr-CA');
  const id = selected.id;
  const request = (action, body) => requestActivity(id, action, body);
  const section = add(root, 'section', 'lesson-panel');
@@ -55,7 +56,10 @@ async function renderLocalActivity(root, course, retour) {
  const link = (host, label, nextMode, nextLocale, activityId = id) =>
   a(host, label, ctxLink(course.id, retour, {vue: 'activite', mode: nextMode, langue: nextLocale,
                                            activite: activityId}), 'button-link');
- if (options.length > 1) {
+ if (selected.seance) {
+  a(section, locale === 'en' ? '← Back to the session' : '← Retour à la séance',
+    ctxLink(course.id, retour, {vue: 'seances', seance: selected.seance}), 'back-link');
+ } else if (options.length > 1) {
   const chooser = add(section, 'nav', 'step-controls');
   chooser.setAttribute('aria-label', locale === 'en' ? 'Activities' : 'Activités');
   for (const option of options) {
@@ -64,13 +68,18 @@ async function renderLocalActivity(root, course, retour) {
   }
  }
  const nav = add(section, 'nav', 'step-controls');
- link(nav, view.labels.pratique, 'pratique', locale);
- link(nav, view.labels.bilan, 'bilan', locale);
- const language = link(nav, locale === 'en' ? 'Français' : 'English', mode, locale === 'en' ? 'fr-CA' : 'en');
- language.lang = locale === 'en' ? 'fr-CA' : 'en';
+ const practice = link(nav, view.labels.pratique, 'pratique', locale);
+ const bilan = link(nav, view.labels.bilan, 'bilan', locale);
+ window.EkoleIcons?.prepend(practice, 'pencil');
+ window.EkoleIcons?.prepend(bilan, 'document');
+ if (!selected.seance) {
+  const language = link(nav, locale === 'en' ? 'Français' : 'English', mode, locale === 'en' ? 'fr-CA' : 'en');
+  language.lang = locale === 'en' ? 'fr-CA' : 'en';
+ }
  if (selected.spek) {
   const page = add(nav, 'a', 'button-link', locale === 'en' ? 'Spek page' : 'Fiche Spek');
   page.href = '/apercus-spek/' + encodeURIComponent(id) + '/' + (locale === 'en' ? 'en' : 'fr') + '/index.html';
+  window.EkoleIcons?.prepend(page, 'document');
  }
 
  add(section, 'h2', 'lesson-title', view.title);
@@ -94,8 +103,10 @@ async function renderLocalActivity(root, course, retour) {
  function display(outcome, token) {
   result.replaceChildren();
   if (outcome.status === 'awaiting_release') {
-   add(result, 'p', 'review-note', view.labels.pending);
+   const pending = add(result, 'p', 'review-note campus-activity-status', view.labels.pending);
+   window.EkoleIcons?.prepend(pending, 'feedback');
    const refresh = add(result, 'button', 'button-link', view.labels.refresh);
+   window.EkoleIcons?.prepend(refresh, 'feedback');
    refresh.type = 'button';
    refresh.onclick = async () => {
     refresh.disabled = true;
@@ -104,7 +115,11 @@ async function renderLocalActivity(root, course, retour) {
    };
    return;
   }
-  if (outcome.score !== null) add(result, 'p', '', view.labels.score + ' · ' + outcome.score + '/' + outcome.max_points);
+  if (outcome.score !== null) {
+   const score = add(result, 'p', 'campus-activity-status', view.labels.score + ' · ' + outcome.score + '/' + outcome.max_points);
+   const icon = mode === 'bilan' ? 'feedback' : outcome.score === outcome.max_points ? 'check' : 'retry';
+   window.EkoleIcons?.prepend(score, icon);
+  }
   for (const item of outcome.items) {
    add(result, 'strong', '', view.prompts[item.item_id]);
    const feedback = item.status === 'pending_review' ? view.labels.review : item.feedback;
@@ -112,6 +127,7 @@ async function renderLocalActivity(root, course, retour) {
   }
   if (mode === 'pratique') {
    start.textContent = view.labels.restart;
+   window.EkoleIcons?.prepend(start, 'retry');
    start.hidden = false;
    start.disabled = false;
   }

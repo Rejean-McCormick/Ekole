@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="route" viewBox="0 0 24 24">
+    <circle cx="5" cy="18" r="2"/>
+    <circle cx="19" cy="6" r="2"/>
+    <path d="M7 18h9a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h9"/>
+  </symbol>
+  <symbol id="book" viewBox="0 0 24 24">
+    <path d="M12 6c-2.7-2.1-5.7-2.8-9-2v15c3.3-.8 6.3-.1 9 2 2.7-2.1 5.7-2.8 9-2V4c-3.3-.8-6.3-.1-9 2Zm0 0v15"/>
+  </symbol>
+  <symbol id="blocks" viewBox="0 0 24 24">
+    <rect x="8.5" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="3" y="13" width="7" height="7" rx="1.5"/>
+    <rect x="14" y="13" width="7" height="7" rx="1.5"/>
+  </symbol>
+  <symbol id="network" viewBox="0 0 24 24">
+    <circle cx="12" cy="5" r="2.7"/>
+    <circle cx="5" cy="18" r="2.7"/>
+    <circle cx="19" cy="18" r="2.7"/>
+    <path d="m10.7 7.4-4.4 8.2m7-8.2 4.4 8.2M7.7 18h8.6"/>
+  </symbol>
+  <symbol id="document" viewBox="0 0 24 24">
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 13h8m-8 4h6"/>
+  </symbol>
+  <symbol id="pencil" viewBox="0 0 24 24">
+    <path d="m4 16 11.7-11.7a2.8 2.8 0 1 1 4 4L8 20l-5 1Zm9.8-9.8 4 4M4 16l4 4"/>
+  </symbol>
+  <symbol id="feedback" viewBox="0 0 24 24">
+    <path d="M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-6l-5 3v-3a4 4 0 0 1-3-4V8a4 4 0 0 1 4-4Zm0 5h10m-10 4h7"/>
+  </symbol>
+  <symbol id="dashboard" viewBox="0 0 24 24">
+    <rect x="3" y="3" width="7" height="11" rx="1.4"/>
+    <rect x="14" y="3" width="7" height="6" rx="1.4"/>
+    <rect x="14" y="13" width="7" height="8" rx="1.4"/>
+    <rect x="3" y="18" width="7" height="3" rx="1.4"/>
+  </symbol>
+  <symbol id="check" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="m8 12 2.7 2.7L16 9.4"/>
+  </symbol>
+  <symbol id="retry" viewBox="0 0 24 24">
+    <path d="M4 10a8.1 8.1 0 1 1 1.9 8M4 5v5h5"/>
+  </symbol>
+  <symbol id="spark" viewBox="0 0 24 24">
+    <path d="m11 3 2.1 6.1 6.4 2.4-6.4 2.4L11 20l-2.2-6.1-6.3-2.4ZM19 3v5m-2.5-2.5h5"/>
+  </symbol>
+  <symbol id="menu" viewBox="0 0 24 24">
+    <path d="M4 6h16M4 12h16M4 18h16"/>
+  </symbol>
+  <symbol id="languages" viewBox="0 0 24 24">
+    <path d="M4 4h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8l-4 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 4h6m-6 3h4"/>
+    <path d="M20 9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2v2l-3-2h-4"/>
+  </symbol>
+  <symbol id="math" viewBox="0 0 24 24">
+    <path d="M4 7h6M7 4v6m7-3h6M5 15l4 4m0-4-4 4m9-4h6m-6 4h6"/>
+  </symbol>
+  <symbol id="flask" viewBox="0 0 24 24">
+    <path d="M9 3h6m-5 0v6l-5.5 9.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3M8 15h8"/>
+    <circle cx="11" cy="17.8" r=".2"/>
+  </symbol>
+  <symbol id="theatre" viewBox="0 0 24 24">
+    <path d="M4 5c4 1.4 12 1.4 16 0v6c0 4.3-3.2 8-8 9-4.8-1-8-4.7-8-9Zm4 5h1m6 0h1m-7 4c1.8 1.6 4.2 1.6 6 0"/>
+  </symbol>
+  <symbol id="palette" viewBox="0 0 24 24">
+    <path d="M12 3a9 9 0 1 0 0 18h1a1.6 1.6 0 0 0 1.1-2.7 1.6 1.6 0 0 1 1.2-2.7H17a4 4 0 0 0 4-4C21 6.9 17 3 12 3Z"/>
+    <path d="M8 9h.1m3.9-2h.1m4 2.5h.1M7 13h.1" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="move" viewBox="0 0 24 24">
+    <circle cx="15.5" cy="5" r="2"/>
+    <path d="m4 12 4-4 4 1 3 4 5 1m-8-5-3 6 4 2 2 4m-6-6-3 4H3"/>
+  </symbol>
+  <symbol id="music" viewBox="0 0 24 24">
+    <path d="M9 18V6l11-3v12M9 10l11-3"/>
+    <ellipse cx="6" cy="18" rx="3" ry="2"/>
+    <ellipse cx="17" cy="15" rx="3" ry="2"/>
+  </symbol>
+  <symbol id="globe" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/>
+    <path d="M3 12h18"/>
+  </symbol>
+  <symbol id="people" viewBox="0 0 24 24">
+    <circle cx="9" cy="8" r="3"/>
+    <path d="M3 20v-1a6 6 0 0 1 12 0v1m1-15a3 3 0 0 1 0 6m1 3a4.5 4.5 0 0 1 4 4.5V20"/>
+  </symbol>
+  <symbol id="home" viewBox="0 0 24 24">
+    <path d="m3 11 9-7 9 7M5 10v10h14V10m-9 10v-6h4v6"/>
+  </symbol>
+  <symbol id="classroom" viewBox="0 0 24 24">
+    <rect x="3" y="4" width="18" height="12" rx="2"/>
+    <path d="M7 9h10M7 12h6m-1 4v4m-4 0h8"/>
+  </symbol>
+  <symbol id="portal" viewBox="0 0 24 24">
+    <path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v3m0 8v5H3m8-9h10m-4-4 4 4-4 4"/>
+  </symbol>
+</svg>

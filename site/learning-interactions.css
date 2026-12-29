@@ -1,0 +1,142 @@
+.ekole-rounding {
+  --rounding-ink: #173b34;
+  --rounding-accent: #1b6251;
+  --rounding-line: #b8ccbd;
+  --rounding-position: 47%;
+  color-scheme: light;
+  color: var(--rounding-ink);
+  margin-block: 1.5rem 0;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid var(--rounding-line);
+  border-radius: var(--koa-facet-radius, 18px);
+  background: #f5faf0;
+}
+
+.rounding-title { margin: 0; font-size: clamp(1.1rem, 3vw, 1.4rem); }
+.rounding-intro { margin: .3rem 0 0; }
+
+.rounding-scale {
+  margin: 1.15rem clamp(1.6rem, 6vw, 2.55rem) .9rem;
+  padding-top: 2.45rem;
+}
+
+.rounding-track {
+  position: relative;
+  height: .8rem;
+  border: 1px solid #698674;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b1d5b5 50%, #f3d795 50%);
+}
+
+.rounding-track::before {
+  position: absolute;
+  top: -.24rem;
+  bottom: -.3rem;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: #53665b;
+  content: '';
+}
+
+.rounding-marker {
+  position: absolute;
+  top: 50%;
+  left: var(--rounding-position);
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--rounding-accent);
+  box-shadow: 0 0 0 1px var(--rounding-accent);
+  transform: translate(-50%, -50%);
+  transition: left var(--koa-motion-fast, 120ms) ease-out;
+}
+
+.rounding-marker-value {
+  position: absolute;
+  bottom: calc(100% + .42rem);
+  left: 50%;
+  padding: .18rem .48rem;
+  border-radius: .33rem;
+  background: var(--rounding-ink);
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 750;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.rounding-ticks { position: relative; margin-top: .51rem; min-height: 2.8rem; }
+.rounding-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: .91rem;
+  font-weight: 650;
+  text-align: center;
+  white-space: nowrap;
+}
+.rounding-tick-lower { left: 0; }
+.rounding-tick-middle { left: 50%; }
+.rounding-tick-upper { left: 100%; }
+.rounding-midpoint-caption { display: block; font-size: .76rem; font-weight: 450; }
+
+.rounding-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .15rem .9rem;
+}
+
+.rounding-label { grid-column: 1 / -1; font-size: .89rem; font-weight: 750; }
+.rounding-range {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--rounding-accent);
+  cursor: pointer;
+}
+
+.rounding-midpoint {
+  min-height: 44px;
+  padding: .45rem .72rem;
+  border: 1px solid #698674;
+  border-radius: .5rem;
+  background: #fff;
+  color: var(--rounding-ink);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rounding-midpoint:hover { background: #e4f0e0; }
+.ekole-rounding :is(.rounding-range, .rounding-midpoint):focus-visible {
+  outline: 2px solid var(--rounding-accent);
+  outline-offset: 3px;
+}
+
+.rounding-distances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: .8rem 0; }
+.rounding-distance { padding: .6rem .72rem; border: 1px solid #c6d3c8; border-radius: .6rem; background: #fff; }
+.ekole-rounding[data-nearest="lower"] .rounding-distance[data-side="lower"],
+.ekole-rounding[data-nearest="upper"] .rounding-distance[data-side="upper"] {
+  border-color: var(--rounding-accent);
+  background: #e0efdd;
+}
+.rounding-distance-label { font-size: .81rem; }
+.rounding-distance-value { margin: 0; font-size: 1.32rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.rounding-result { display: block; padding: .65rem .8rem; border-inline-start: .22rem solid var(--rounding-accent); background: #e6f0e2; }
+.rounding-result-value { display: block; font-weight: 800; }
+.rounding-explanation { display: block; margin-top: .15rem; font-size: .9rem; }
+
+@media (max-width: 30rem) {
+  .rounding-controls { grid-template-columns: minmax(0, 1fr); }
+  .rounding-midpoint { justify-self: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rounding-marker { transition: none; }
+}

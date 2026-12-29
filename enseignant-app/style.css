@@ -6,6 +6,11 @@
 /* B3 : styles exclusivement dans l'atelier Enseignant (ne touche pas au portail Élève). */
 #editor .b3-intro{font-size:1rem;color:var(--brand-muted);max-width:78ch}
 #editor .b3-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:15px 0 22px}
+#editor .akor-compilation summary { cursor: pointer; font-weight: 700; }
+#editor .akor-compilation-list { padding: 0; list-style: none; }
+#editor .akor-compilation-list li { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: baseline; padding: .45rem 0; border-bottom: 1px solid var(--brand-line); }
+#editor .akor-compilation-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+#editor .akor-compilation-source code { display: block; font-size: .875em; overflow-wrap: anywhere; }
 #editor .b3-expert{border:1px solid var(--brand-line);border-radius:13px;margin:14px 0;background:#fff;overflow:hidden}
 #editor .b3-expert.changed{border-left:5px solid #d1a44b}
 #editor .b3-expert-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--brand-soft-2);padding:13px 17px}
@@ -115,35 +120,23 @@
 
 
 
-/* ============================================================
-   EKOLE BRANDING V4.1 — PATTE GRAPHIQUE UNIFIEE
-   Marque : #1e6864 ; lien / survol / focus / surfaces assorties.
-   Les etats d'erreur et avertissements conservent leurs codes.
-   ============================================================ */
+/* Identité de l’atelier. Les avertissements conservent leur palette propre. */
 :root{
-  --brand:#1e6864;
-  --brand-dark:#175450;
-  --brand-pressed:#103f3c;
-  --brand-soft:#e8f3f2;
-  --brand-soft-2:#f3f9f8;
-  --brand-border:#bfdad6;
-  --brand-link:#1e6864;
+  --brand:#123a32;
+  --brand-dark:#225247;
+  --brand-pressed:#102e28;
+  --brand-soft:#e7efe3;
+  --brand-soft-2:#f4f7ee;
+  --brand-border:#c8d5c7;
+  --brand-link:#215045;
   --brand-contrast:#fff;
-  --brand-ink:#203c39;
-  --brand-muted:#506c69;
-  --brand-line:#d5e5e2;
-  --brand-focus:#cc8525;
+  --brand-ink:#233831;
+  --brand-muted:#50635a;
+  --brand-line:#d8e0d5;
+  --brand-focus:#95601e;
   accent-color:var(--brand);
 }
 
-/* Ateliers B3 / B3.1 / B3.2 : palette sans changement du JS ni des modes d'edition */
-body{background:#f5f9f8;color:var(--brand-ink)}
-.top{background:var(--brand);color:#fff}.top-brand{display:flex;align-items:center;gap:12px;min-width:0}
-.top-mark{display:grid;place-items:center;width:60px;height:42px;flex:none}.top-mark img{width:100%;height:100%;display:block;object-fit:contain;filter:brightness(0) invert(1)}
-/* Compatible avec un en-tete sans element logo, par exemple une version atelier ancienne */
-.top>div:not(.top-brand){display:flex;align-items:center;column-gap:10px;flex-wrap:wrap}
-.top>div:not(.top-brand)::before{content:'';display:block;flex:none;width:48px;height:36px;background:url('/brand-logo.svg') center / contain no-repeat;filter:brightness(0) invert(1)}
-.top p{color:#e5f1ef}.top a{color:#fff;text-underline-offset:3px}.top a:hover{color:#d6eeea}
 #status{color:var(--brand-dark)}
 select,textarea,input,.text-field,#editor .b3-title-input{border-color:var(--brand-border)}
 select:focus,textarea:focus,input:focus{border-color:var(--brand)}
@@ -156,7 +149,7 @@ select:focus,textarea:focus,input:focus{border-color:var(--brand)}
 #editor .b3-markdown code,#editor .b3-markdown pre{background:var(--brand-soft-2)}
 #editor .b3-tag,#editor .badge{background:var(--brand-soft);color:var(--brand-dark)}
 .atelier-tabs button{background:var(--brand-soft);color:var(--brand-dark)}
-.atelier-tabs button:hover{background:#d4eae6;color:var(--brand-pressed)}
+.atelier-tabs button:hover{background:#dceadd;color:var(--brand-pressed)}
 .atelier-tabs button[aria-current='page']{background:var(--brand);color:#fff}
 .atelier-tabs button[aria-current='page']:hover{background:var(--brand-dark)}
 button,#editor button.b3-primary{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -196,5 +189,251 @@ button.secondary:hover:not(:disabled),#editor button.b3-secondary:hover:not(:dis
 .tandem-task h3 { font-size:1rem; margin:.35rem 0; overflow-wrap:anywhere; }
 .tandem-task p { margin:.25rem 0; }
 
-/* Correctif kOA : identité de marque des en-têtes. */
-.header .brand strong,.header nav a{color:#1e6864}.top{background:#1e6864}.top-mark img{filter:brightness(0) invert(1)}
+/* Coque Facet et surfaces de travail communes aux sections de l’atelier. */
+body.ekole-facet {
+  --koa-canvas: #f7f5ee;
+  --koa-surface: #fffdf8;
+  --koa-text: var(--brand-ink);
+  --koa-muted: var(--brand-muted);
+  --koa-line: var(--brand-line);
+  --koa-control-line: #7d9184;
+  --koa-focus: var(--brand-link);
+  --koa-selection: var(--brand-soft);
+  --koa-brand-primary: var(--brand);
+  --koa-brand-hover: var(--brand-dark);
+  --koa-facet-shadow: 0 1px 2px #123a3208, 0 12px 32px #123a320a;
+  background: var(--koa-canvas);
+}
+
+.ekole-facet .top {
+  gap: 10px 24px;
+  box-shadow: inset 0 3px var(--brand);
+}
+
+.top-brand strong {
+  color: var(--brand);
+  font-size: 1.125rem;
+  letter-spacing: -.02em;
+}
+
+.top-brand p {
+  font-size: var(--koa-facet-meta);
+}
+
+.ekole-facet .top .top-mark {
+  width: 48px;
+  height: 38px;
+  padding: 3px 4px;
+  border: 1px solid var(--brand-line);
+  border-radius: 10px;
+  background: var(--brand-soft-2);
+}
+
+.top > div:not(.top-brand) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+}
+
+.top > div:not(.top-brand)::before {
+  content: "";
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 36px;
+  background: url('/brand-logo.svg') center / contain no-repeat;
+}
+
+.top nav a {
+  font-size: var(--koa-facet-meta);
+  text-underline-offset: 3px;
+}
+
+.top .facet-action {
+  margin-inline-end: 6px;
+}
+
+.container {
+  max-width: 1320px;
+  padding: clamp(24px, 4vw, 46px) clamp(16px, 3vw, 36px) 64px;
+}
+
+.container > h1 {
+  margin: 0;
+  color: var(--brand);
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+  line-height: 1.14;
+  letter-spacing: -.04em;
+}
+
+#status {
+  margin: 8px 0 18px;
+  color: var(--brand-muted);
+  font-size: var(--koa-facet-meta);
+}
+
+#status[data-state="error"] {
+  color: var(--koa-status-danger);
+}
+
+.editor-selection {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--brand-line);
+  border-radius: 13px;
+  background: var(--koa-surface);
+}
+
+.editor-selection label {
+  margin: 0;
+  color: var(--brand);
+  font-size: var(--koa-facet-meta);
+}
+
+.editor-selection select {
+  min-width: 0;
+  min-height: var(--koa-target-size);
+  border-color: var(--koa-control-line);
+  color: var(--brand-ink);
+}
+
+.atelier-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 8px;
+  border: 1px solid var(--brand-line);
+  border-radius: 15px;
+  background: var(--koa-surface);
+}
+
+.atelier-tabs button {
+  min-width: 0;
+  min-height: var(--koa-target-size);
+  padding: 8px 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--brand);
+  font-size: var(--koa-facet-meta);
+  line-height: 1.3;
+  text-align: start;
+  transition: background-color var(--koa-motion-fast), color var(--koa-motion-fast);
+}
+
+.atelier-tabs .b3-tab-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.b3-tab-with-icon > span { min-width: 0; }
+
+.b3-tab-with-icon > .ekole-icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.atelier-tabs button:hover:not([aria-current="page"]):not(:disabled) {
+  border-color: var(--brand-line);
+  background: var(--brand-soft-2);
+  color: var(--brand);
+}
+
+.atelier-tabs button[aria-current="page"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+#editor {
+  min-width: 0;
+  padding: clamp(17px, 3vw, 30px);
+  border-radius: 18px;
+  background: var(--koa-surface);
+  box-shadow: var(--koa-facet-shadow);
+  overflow-wrap: anywhere;
+}
+
+#editor > h2 {
+  color: var(--brand);
+  font-size: clamp(1.35rem, 2.3vw, 1.85rem);
+  letter-spacing: -.025em;
+}
+
+#editor > h2 + .b3-intro {
+  margin-top: 0;
+}
+
+#editor .b3-child-card h3,
+#editor .b3-expert-head h3 {
+  color: var(--brand);
+}
+
+.atelier-tabs:has(#tabPilotage[aria-current="page"]) + #editor > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 12px;
+  margin: 16px 0 22px;
+}
+
+.atelier-tabs:has(#tabPilotage[aria-current="page"]) + #editor > div > .b3-child-card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  background: var(--brand-soft-2);
+}
+
+.atelier-tabs:has(#tabPilotage[aria-current="page"]) + #editor > div > .b3-child-card > h3 {
+  margin: 0;
+}
+
+.atelier-tabs:has(#tabPilotage[aria-current="page"]) + #editor > div > .b3-child-card > button {
+  margin-top: auto;
+}
+
+.ekole-facet :is(a, button, input, select, textarea, [contenteditable="true"]):focus-visible {
+  outline: 3px solid var(--brand-focus);
+  outline-offset: 3px;
+}
+
+@media (min-width: 980px) {
+  .container {
+    display: grid;
+    grid-template-columns: minmax(200px, 225px) minmax(0, 1fr);
+    column-gap: clamp(16px, 2vw, 26px);
+  }
+
+  .container > :is(h1, #status, .editor-selection) {
+    grid-column: 1 / -1;
+  }
+
+  .atelier-tabs {
+    position: sticky;
+    top: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: start;
+    max-height: calc(100vh - 24px);
+    margin: 0;
+    overflow: auto;
+  }
+}
+
+@media (max-width: 620px) {
+  .editor-selection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atelier-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Karacter · Invente un personnage</title>
+  <link rel="icon" href="/facet/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/facet/tokens.css">
+  <link rel="stylesheet" href="/ateliers/creation.css">
+  <script src="/ateliers/karacter.js" defer></script>
+</head>
+<body class="creation karacter">
+  <a class="creation-skip" href="#jeu">Aller au jeu</a>
+  <header class="creation-header">
+    <div class="creation-wrap creation-nav">
+      <a class="creation-brand" href="/eleve/?parcours=annee-3"><img src="/facet/logo.svg" alt="" width="44" height="31"> Ékole</a>
+      <a class="creation-back" href="/eleve/?page=ateliers&amp;retour=annee-3">← Retour aux jeux</a>
+    </div>
+  </header>
+  <main class="creation-wrap" id="jeu">
+    <header class="creation-hero">
+      <span class="creation-app">Karacter</span>
+      <h1>Invente un personnage</h1>
+      <p>Donne un but à ton personnage, place-le dans une histoire et imagine sa réaction.</p>
+    </header>
+    <div class="creation-grid">
+      <div class="creation-panel">
+        <form id="personnage">
+          <h2>Ton personnage</h2>
+          <div class="creation-field">
+            <label for="nom">Prénom inventé</label>
+            <input id="nom" name="nom" maxlength="32" placeholder="Lilo" autocomplete="off" required>
+          </div>
+          <div class="creation-field">
+            <label for="portrait">Portrait</label>
+            <select id="portrait" name="portrait"></select>
+          </div>
+          <div class="creation-field">
+            <label for="but">Son but</label>
+            <select id="but" name="but"></select>
+          </div>
+          <div class="creation-field">
+            <label for="situation">Sa situation</label>
+            <select id="situation" name="situation"></select>
+          </div>
+          <button class="creation-primary" type="submit">Jouer la scène</button>
+        </form>
+        <section id="scene" hidden aria-labelledby="titre-scene">
+          <h2 id="titre-scene" tabindex="-1"></h2>
+          <p id="recit-scene"></p>
+          <h3>Que fait ton personnage?</h3>
+          <div id="reactions" class="creation-reactions"></div>
+          <button id="modifier" class="creation-text-button" type="button">Modifier mon personnage</button>
+        </section>
+        <section id="fin" hidden aria-labelledby="titre-fin">
+          <h2 id="titre-fin" tabindex="-1">Ta scène est prête</h2>
+          <div id="recit-fin" class="creation-story"></div>
+          <div class="creation-actions">
+            <button id="telecharger-recit" class="creation-primary" type="button">Télécharger mon récit</button>
+            <button id="rejouer" type="button">Essayer une autre réaction</button>
+          </div>
+        </section>
+      </div>
+      <aside class="creation-preview karacter-preview" aria-label="Aperçu du personnage">
+        <div class="creation-picture"><img id="image-personnage" src="/api/personnages/image/libre-jardinier-neutre" alt="Personnage en tenue de jardinage" width="512" height="512"></div>
+        <div class="creation-caption">
+          <p class="creation-preview-title" id="nom-apercu">Ton personnage</p>
+          <p id="but-apercu"></p>
+        </div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
