@@ -48,6 +48,31 @@
   get('practice').hidden = false;
  }
 
+ function showMaterials(preview, step) {
+  const material=preview.materiel?.roles?.[step.role]?.etapes?.[step.id];
+  if (!material) return;
+  const list=get('step-material-items');
+  for (const need of material.besoins||[]) {
+   const optional=need.niveau==='optionnel'||need.niveau==='facultatif';
+   const selected=need.choix?.map(item => item.quantite>1?`${item.quantite} × ${item.titre}`:item.titre);
+   const text=selected?.length?selected.join(', '):need.texte;
+   if (!text) continue;
+   const pending=need.niveau==='a_preciser'||['a_confirmer','manquant','a_preciser'].includes(need.statut);
+   listItem(list,text+(optional?' (facultatif)':pending?' (à confirmer avec ton enseignant)':''));
+  }
+  for (const [key,id,title] of [['contribution','step-contribution','Ta contribution'],['transmission','step-transmission','Pour partager ton travail']]) {
+   if (!material[key]||typeof material[key]!=='string') continue;
+   const item=get(id);
+   const label=document.createElement('strong');
+   label.textContent=title+' · ';
+   item.replaceChildren(label,material[key]);
+   item.hidden=false;
+  }
+  list.hidden=!list.childElementCount;
+  get('step-material-title').textContent=list.hidden?'Ta contribution':'Matériel pour ton rôle';
+  get('step-material').hidden=!(list.childElementCount||material.contribution||material.transmission);
+ }
+
  function stepLink(label, step) {
   if (!step) return;
   const link = document.createElement('a');
@@ -95,6 +120,7 @@
    if (number) listItem(get('dependency-list'), 'Étape ' + number, stepUrl(predecessor));
   }
   get('dependencies').hidden = !get('dependency-list').childElementCount;
+  showMaterials(preview, step);
   showExercise(step);
   stepLink('Étape précédente', etapes[index - 1]);
   stepLink('Étape suivante', etapes[index + 1]);

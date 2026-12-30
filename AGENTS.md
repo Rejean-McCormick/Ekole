@@ -6,6 +6,7 @@
 
 Ce fichier est une **proposition de navigation** issue du snapshot du 20 novembre 2026; si le propriétaire dispose de consignes plus récentes, elles priment.
 
+- Pour le parcours annuel de **3e année**, commencer par le [guide de reprise et de vérification](../ekole-quebec/docs/ai/REPRISE_3E.md). Il relie la version livrée, les vues à ouvrir et les sources propriétaires.
 - Commencer par [`docs/ai/INDEX.md`](docs/ai/INDEX.md) et [`docs/ai/AI_CONTEXT.md`](docs/ai/AI_CONTEXT.md).
 - Domaine : Moteur pédagogique neutre commun aux contenus Québec et Pastorale, avec portail et API locale.
 - Frontière : Ekole possède l'exécution pédagogique; chaque pack propriétaire ses cours et droits.

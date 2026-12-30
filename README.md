@@ -9,6 +9,7 @@ Ce dépôt est le moteur neutre et commun aux deux contenus `ekole-quebec` et `e
 - [Comprendre l’écosystème Ékole](docs/ECOSYSTEME.md) · Packs, outils associés, parcours d’usage et documentation des dépôts.
 - [Démarrer Ékole](docs/DEMARRAGE.md) · Choisir un pack, vérifier son installation et ouvrir le portail.
 - [Consulter la documentation](docs/README.md) · Guides auteur, navigation assistée, architecture collaborative et intégrations.
+- [Reprendre le parcours annuel de 3e année](../ekole-quebec/docs/ai/REPRISE_3E.md) · Version Windows, navigation de démonstration et sources à utiliser.
 
 ## Emplacement Windows
 

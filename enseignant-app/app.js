@@ -81,6 +81,7 @@
       ['kolor','Portraits Kolor',state.cfg.kolor],
       ['scenarios','Scénarios Kontexte',state.cfg.banque_scenarios],
       ['akor','Préparation Akor',state.cfg.revue_akor,'network'],
+      ['materiel','Matériel et lieux',state.cfg.materiel_3e,'document'],
       ['attempts','Revue Inkuisite',state.cfg.cours_activites_locales?.length,'feedback'],
       ['coverage','Couverture Québec',state.cfg.banque_scenarios],
       ['annual','Plan annuel de 3e',state.cfg.plan_annuel,'document'],
@@ -103,7 +104,9 @@
       document.querySelectorAll('.top nav a[href="/prf22/index.html"], .top nav a[href="/revue/index.html"]')
         .forEach(link=>link.remove());
     }
-    if(state.cfg.banques_questions&&new URLSearchParams(location.search).has('banque_role'))state.section='banks';
+    const params=new URLSearchParams(location.search);
+    if(state.cfg.banques_questions&&params.has('banque_role'))state.section='banks';
+    if(state.cfg.materiel_3e&&params.has('materiel'))state.section='materiel';
     for(const c of [...state.pack.cours].sort((a,b)=>(a.discipline||'').localeCompare(b.discipline||'','fr')||a.titre.localeCompare(b.titre,'fr'))){const o=make($('#cours'),'option','',(c.discipline||'Cours')+' · '+c.titre);o.value=c.id;}
     $('#cours').addEventListener('change',()=>{
       if(['univers','pilotage'].includes(state.section))state.section='text';
@@ -127,11 +130,12 @@
   }
   async function selectCourse(cid,section='visuals',slot=''){if($('#cours').value!==cid){$('#cours').value=cid;await loadCourse();}state.section=section;state.slotToFocus=slot;await render();}
   let renderRevision=0;
-  async function render(){const revision=++renderRevision;const root=clear();for(const [id,value] of [['tabPilotage','pilotage'],['tabText','text'],['tabVisuals','visuals'],['tabStudent','student'],['tabAlbum','album'],['tab-scenarios','scenarios'],['tab-akor','akor'],['tab-attempts','attempts'],['tab-coverage','coverage'],['tab-annual','annual'],['tab-banks','banks'],['tab-lessons','lessons'],['tab-univers','univers'],['tab-kolor','kolor']]){$('#'+id)?.setAttribute('aria-current',state.section===value?'page':'false');}
+  async function render(){const revision=++renderRevision;const root=clear();for(const [id,value] of [['tabPilotage','pilotage'],['tabText','text'],['tabVisuals','visuals'],['tabStudent','student'],['tabAlbum','album'],['tab-scenarios','scenarios'],['tab-akor','akor'],['tab-materiel','materiel'],['tab-attempts','attempts'],['tab-coverage','coverage'],['tab-annual','annual'],['tab-banks','banks'],['tab-lessons','lessons'],['tab-univers','univers'],['tab-kolor','kolor']]){$('#'+id)?.setAttribute('aria-current',state.section===value?'page':'false');}
     try{if(state.section==='pilotage')await window.EkolePilotage(root,{make,button,json,cfg:state.cfg,pack:state.pack,selectCourse,isCurrent:()=>revision===renderRevision,navigate:section=>{state.section=section;return render();}});
       else if(state.section==='univers')await window.EkoleUniversEnseignant(root,{make,button,json,cfg:state.cfg,isCurrent:()=>revision===renderRevision});
       else if(state.section==='kolor')await window.EkoleKolorEnseignant(root,{make,button,json,cfg:state.cfg,isCurrent:()=>revision===renderRevision});
-      else if(state.section==='akor')await window.EkoleAkorEnseignant(root,{make,json,pack:state.pack,cfg:state.cfg,courseId:state.course?.id,isCurrent:()=>revision===renderRevision});
+      else if(state.section==='akor')await window.EkoleAkorEnseignant(root,{make,button,json,request,pack:state.pack,cfg:state.cfg,courseId:state.course?.id,isCurrent:()=>revision===renderRevision});
+      else if(state.section==='materiel')await window.EkoleMaterielEnseignant.render(root,{make,button,json,request,pack:state.pack,cfg:state.cfg,isCurrent:()=>revision===renderRevision},state.materielSession);
       else if(state.section==='lessons')await window.EkoleLeconsLocales(root,{make,button,json,cfg:state.cfg,courseId:state.course?.id,renderMarkdown});
       else if(state.section==='annual')await renderAnnualGuide(root);
       else if(['scenarios','attempts','coverage','banks'].includes(state.section))
@@ -171,6 +175,11 @@
         make(block,'summary','',course.discipline+' · '+session.titre+' · '+session.duree+' min');
         note(block,session.objectif);note(block,session.repere);
         note(block,'Matériel · '+session.materiel.join(', '));
+        if(state.cfg.materiel_3e)button(block,'Préparer le matériel de cette séance',()=>{
+          state.materielSession={cours:course.id,seance:session.activite};
+          state.section='materiel';
+          return render();
+        },'b3-secondary');
         for(const [label,key] of [['Modelage','modelage'],['Pratique','pratique'],['Transfert','transfert'],
                                    ['Critères','critere'],['Corrigé et éléments observables','correction']]){
           make(block,'h4','',label);

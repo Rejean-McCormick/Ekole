@@ -371,6 +371,27 @@ body.ekole-facet {
   margin-top: 0;
 }
 
+.materiel-panel h3:first-child { margin-top: 0; }
+.materiel-controls { display: flex; align-items: end; gap: 10px 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.materiel-field { flex: 1 1 190px; display: grid; gap: .25rem; margin: 0; min-width: 0; }
+.materiel-field label { margin: 0; }
+.materiel-field :is(input,select) { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--brand-border); border-radius: 8px; padding: .45rem .65rem; background: white; color: var(--brand-ink); }
+.materiel-field :disabled { background: var(--brand-soft-2); }
+.materiel-switches { flex: 1 1 235px; min-width: 0; border: 1px solid var(--brand-border); border-radius: 9px; margin: 0; }
+.materiel-switches label { display: flex; align-items: center; gap: .35rem; margin: .35rem 0; }
+.materiel-stock { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 10px; margin-block: 1rem; }
+.materiel-stock-row { border: 1px solid var(--brand-border); border-radius: 9px; min-width: 0; margin: 0; }
+.materiel-stock-row .materiel-field { flex-basis: 100px; }
+.materiel-stock-row .materiel-controls { margin: 0; }
+.materiel-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 10px; }
+.materiel-result-block,.materiel-role-result { border-radius: 9px; border: 1px solid var(--brand-border); padding: .65rem .85rem; }
+.materiel-result-block > h4 { margin: .25rem 0; }
+.materiel-role-result,.materiel-plan-actions { margin-top: .9rem; }
+.materiel-lines { padding-inline-start: 1.3rem; }
+.materiel-lines li { margin-block: .45rem; }
+.materiel-lines p { margin: .15rem 0; }
+.materiel-line-state { color: var(--brand-muted); font-size: .88rem; }
+
 #editor .b3-child-card h3,
 #editor .b3-expert-head h3 {
   color: var(--brand);

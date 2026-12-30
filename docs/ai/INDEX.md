@@ -5,6 +5,8 @@
 <!-- kOA Doc Server · Docs IA · lot 02 · rédaction dérivée d’une capture, à valider par le propriétaire -->
 # Navigation IA — ekole
 
+Pour la version annuelle de **3e année**, ouvrir le [guide de reprise](../../../ekole-quebec/docs/ai/REPRISE_3E.md). Les éléments ci-dessous conservent la navigation générale issue du snapshot.
+
 **Rôle observé :** Moteur pédagogique neutre commun aux contenus Québec et Pastorale, avec portail et API locale.
 
 **Autorité :** Ekole possède l'exécution pédagogique; chaque pack propriétaire ses cours et droits.

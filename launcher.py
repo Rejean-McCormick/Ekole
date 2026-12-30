@@ -117,6 +117,11 @@ class Environment:
 
             self.mission_compilation = MissionCompilation(ENGINE, content, self.akor)
             self.kamel = KamelProjection(ENGINE)
+        self.materiel = None
+        if self.mission_compilation and self.pack.get('materiel_3e') is True:
+            from materiel_3e import Materiel3e
+
+            self.materiel = Materiel3e(content, self.mission_compilation)
         self.edition = edition
         self.port_public = port_public
         self.key = secrets.token_urlsafe(32)
@@ -291,6 +296,89 @@ def create_handler(env: Environment, teacher: bool = False):
         def json(self, status, value):
             return self.respond(status, jsonify(value), 'application/json; charset=utf-8')
 
+        def materiel_store(self):
+            activity = env.find_activity()
+            return activity.store if activity else None
+
+        def preparation_materiel(self, kind, identifier, store, data=None, retain=False):
+            if kind == 'mission':
+                prepare, save = env.materiel.mission, env.materiel.sauvegarder_mission
+                editable = ('affectations', 'eleves', 'equipes')
+            elif kind == 'seance':
+                prepare, save = env.materiel.seance, env.materiel.sauvegarder_seance
+                editable = ('contexte', 'eleves', 'equipes')
+            else:
+                raise ValueError('Choisir une mission ou une séance de 3e année.')
+            if retain:
+                return save(identifier, store, {k: v for k, v in data.items() if k not in ('type', 'id')})
+            options = {key: data[key] for key in editable if data is not None and key in data}
+            return prepare(identifier, store, **options)
+
+        def get_materiel(self, route, query, editorial):
+            store = self.materiel_store()
+            identifier = query.get('id', [''])[0]
+            try:
+                if teacher and route == '/api/materiel/contextes.json':
+                    return self.json(200, env.materiel.inventaire(store))
+                if teacher and route in ('/api/materiel/preparation.json', '/api/materiel/fiche.html'):
+                    kind = query.get('type', [''])[0]
+                    plan = self.preparation_materiel(kind, identifier, store)
+                    if route.endswith('.json'):
+                        return self.json(200, plan)
+                    from materiel_impression_3e import fiche_materiel
+
+                    return self.impression_html(fiche_materiel(plan))
+                if not teacher and route == '/api/materiel/seance.json':
+                    catalogue = env.activity_catalogue
+                    if not catalogue or identifier not in catalogue.learning_sessions or not env.find_activity(identifier):
+                        raise KeyError(identifier)
+                    return self.json(200, env.materiel.projection_seance(identifier, store))
+                if not teacher and route == '/api/materiel/mission.json':
+                    return self.json(200, env.materiel.projection_mission(query.get('mission', [''])[0], store))
+            except KeyError:
+                return self.json(404, {'error': 'Activité ou mission de 3e année indisponible.'})
+            except (ValueError, TypeError) as exc:
+                return self.json(422, {'error': str(exc)})
+            except sqlite3.Error:
+                return self.json(503, {'error': 'Inventaire local indisponible.'})
+            return self.respond(404, b'API inconnue')
+
+        def post_materiel(self, route):
+            if not teacher or not self.authed():
+                return self.respond(401, b'Session enseignant requise')
+            if not env.edition or not secrets.compare_digest(self.headers.get('X-Ekole-CSRF', ''), env.csrf):
+                return self.respond(403, b'Edition locale ou jeton requis')
+            from materiel_3e import ConflitMateriel
+
+            try:
+                data = self.local_json(65536)
+                store = self.materiel_store()
+                if store is None:
+                    return self.json(503, {'error': 'Stockage de la préparation indisponible.'})
+                if route == '/api/materiel/contextes.json':
+                    return self.json(200, env.materiel.sauvegarder(store, data))
+                return self.json(200, self.preparation_materiel(data['type'], data['id'], store, data,
+                                                               retain=route == '/api/materiel/retenir.json'))
+            except RequestError as exc:
+                return self.json(exc.status, {'error': str(exc)})
+            except ConflitMateriel as exc:
+                return self.json(409, {'error': str(exc)})
+            except KeyError:
+                return self.json(404, {'error': 'Activité ou mission de 3e année indisponible.'})
+            except (ValueError, TypeError) as exc:
+                return self.json(422, {'error': str(exc)})
+            except sqlite3.Error:
+                return self.json(503, {'error': 'Inventaire local indisponible.'})
+
+        def impression_html(self, html):
+            body = html.encode('utf-8')
+            styles = re.findall(rb'<style>(.*?)</style>', body, re.S)
+            hashes = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(css).digest()).decode()
+                              + "'" for css in styles)
+            self.spek_policy = ("default-src 'none'; img-src data:; base-uri 'none'; "
+                                "form-action 'none'; frame-ancestors 'none'; style-src " + (hashes or "'none'"))
+            return self.respond(200, body, 'text/html; charset=utf-8')
+
         def authed(self):
             cookies = self.headers.get('Cookie', '')
             return any(secrets.compare_digest(chunk.strip().split('=', 1)[1], env.key)
@@ -311,6 +399,8 @@ def create_handler(env: Environment, teacher: bool = False):
                 return
             if teacher and not self.authed():
                 return self.respond(401, b'Espace local protege. Relancer le lanceur et utiliser son lien de session.')
+            if env.materiel and route.startswith('/api/materiel/'):
+                return self.get_materiel(route, urllib.parse.parse_qs(u.query), editorial)
             if teacher and route in shared_icons:
                 try:
                     body = (ENGINE / 'site' / route.lstrip('/')).read_bytes()
@@ -605,20 +695,24 @@ def create_handler(env: Environment, teacher: bool = False):
                 if teacher and route in ('/api/akor/cartes.html', '/api/akor/cartes-manifeste.json'):
                     mission_id = urllib.parse.parse_qs(u.query).get('mission', [''])[0]
                     try:
-                        compiled = env.kamel.project(*env.mission_compilation.inputs(mission_id))
+                        mission, plan = env.mission_compilation.inputs(mission_id)
+                        compiled = env.kamel.project(mission, plan)
                     except KeyError:
                         return self.json(404, {'error': 'Mission de 3e année indisponible.'})
                     except ValueError as exc:
                         return self.json(422, {'error': str(exc)})
                     if route.endswith('.json'):
                         return self.json(200, compiled['manifest'])
-                    body = compiled['html'].encode('utf-8')
-                    styles = re.findall(rb'<style>(.*?)</style>', body, re.S)
-                    hashes = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(css).digest()).decode()
-                                      + "'" for css in styles)
-                    self.spek_policy = ("default-src 'none'; img-src data:; base-uri 'none'; "
-                                        "form-action 'none'; frame-ancestors 'none'; style-src " + (hashes or "'none'"))
-                    return self.respond(200, body, 'text/html; charset=utf-8')
+                    html = compiled['html']
+                    if env.materiel:
+                        from materiel_impression_3e import ajouter_annexe
+
+                        try:
+                            mat = env.materiel.projection_mission(mission_id, self.materiel_store())
+                        except sqlite3.Error:
+                            return self.json(503, {'error': 'Préparation de matériel locale indisponible.'})
+                        html = ajouter_annexe(html, mat, compiled['cards']['title'], plan['roles'])
+                    return self.impression_html(html)
                 if not teacher and route == '/api/akor/apercu-eleve.json':
                     mission_id = urllib.parse.parse_qs(u.query).get('mission', [''])[0]
                     try:
@@ -631,6 +725,8 @@ def create_handler(env: Environment, teacher: bool = False):
                             if not activity or not env.student_available(activity.course, local_states):
                                 step['activite'] = None
                                 step['pratique'] = None
+                        if env.materiel:
+                            preview['materiel'] = env.materiel.projection_mission(mission_id, self.materiel_store())
                         return self.json(200, preview)
                     except KeyError:
                         return self.json(404, {'error': 'Mission de 3e année indisponible.'})
@@ -760,6 +856,7 @@ def create_handler(env: Environment, teacher: bool = False):
                                        'banque_scenarios': bool(env.activity_catalogue),
                                        'revue_akor': bool(env.akor),
                                        'compilation_akor_kamel': bool(env.mission_compilation),
+                                       'materiel_3e': bool(env.materiel),
                                        'plan_annuel': bool(env.activity_catalogue and env.activity_catalogue.learning_sessions),
                                        'banques_questions': bool(env.activity_catalogue and env.activity_catalogue.banks),
                                        'lecons_locales': bool(editorial), 'univers': bool(univers),
@@ -808,6 +905,9 @@ def create_handler(env: Environment, teacher: bool = False):
 
         def do_POST(self):
             route = urllib.parse.urlsplit(self.path).path
+            if env.materiel and route in ('/api/materiel/contextes.json', '/api/materiel/preparation.json',
+                                          '/api/materiel/retenir.json'):
+                return self.post_materiel(route)
             if route == '/api/prf22/reviser':
                 if not teacher or not self.authed():
                     return self.respond(401, b'Session enseignant requise')

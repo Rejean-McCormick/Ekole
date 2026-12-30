@@ -1,6 +1,6 @@
 'use strict';
 
-window.EkoleAkorEnseignant = async (root, {make, json, pack, cfg, courseId, isCurrent}) => {
+window.EkoleAkorEnseignant = async (root, {make, button, json, request, pack, cfg, courseId, isCurrent}) => {
  const base = '/api/akor/';
  const compilationEnabled = cfg?.compilation_akor_kamel === true;
  const akorPreview = (host, label, id, step) => {
@@ -136,6 +136,15 @@ window.EkoleAkorEnseignant = async (root, {make, json, pack, cfg, courseId, isCu
   make(result, 'p', 'b3-intro', draft.mission.mise_en_situation);
   if (draft.cours) make(result, 'p', '', 'Cours choisi pour la revue · ' + draft.cours);
   if (draft.compilation) showCompilation(draft.compilation);
+  if (cfg.materiel_3e) {
+   const material = make(result,'section','b3-child-card materiel-panel');
+   make(material,'p','b3-note','Chargement du matériel par rôle…');
+   window.EkoleMaterielEnseignant.mission(material,{make,button,json,request,cfg,isCurrent},draft).catch(() => {
+    if (!material.isConnected) return;
+    material.replaceChildren();
+    make(material,'p','b3-note','La préparation du matériel est indisponible.');
+   });
+  }
 
   const review = make(result, 'section', 'b3-child-card');
   make(review, 'h4', '', 'Points à relire avec Akor');

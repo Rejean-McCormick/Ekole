@@ -611,6 +611,21 @@ function renderAnnualSessions(root,course,retour){
  const supply=add(panel,'ul');
  supply.lang=language;
  for(const item of session.materiel)add(supply,'li','',item);
+ if(pack.materiel_3e===true){
+  const query=new URLSearchParams({id:session.activite});
+  fetchJson('/api/materiel/seance.json?'+query).then(plan=>{
+   if(!supply.isConnected||!plan.besoins?.length)return;
+   supply.replaceChildren();
+   supply.lang='fr-CA';
+   for(const need of plan.besoins){
+    const optionnel=need.niveau==='optionnel'||need.niveau==='facultatif';
+    const items=need.choix?.map(item=>item.quantite>1?`${item.quantite} × ${item.titre}`:item.titre);
+    const text=items?.length?items.join(', '):need.texte;
+    const pending=need.niveau==='a_preciser'||['a_confirmer','manquant','a_preciser'].includes(need.statut);
+    add(supply,'li','',text+(optionnel?' (facultatif)':pending?' (à confirmer avec ton enseignant)':''));
+   }
+  }).catch(()=>{});
+ }
  const blocks=[['Exemple guidé','modelage'],['À toi de pratiquer','pratique'],
                ['Défi à réaliser','transfert'],['Ce que je vérifie','critere']];
  for(const [label,key] of blocks){
