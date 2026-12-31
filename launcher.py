@@ -693,10 +693,23 @@ def create_handler(env: Environment, teacher: bool = False):
                 if teacher and route == '/api/akor/compilation.json':
                     return self.json(200, env.mission_compilation.report())
                 if teacher and route in ('/api/akor/cartes.html', '/api/akor/cartes-manifeste.json'):
-                    mission_id = urllib.parse.parse_qs(u.query).get('mission', [''])[0]
+                    query = urllib.parse.parse_qs(u.query, keep_blank_values=True)
+                    mission_id = query.get('mission', [''])[0]
+                    view = 'cards'
+                    monochrome = True
+                    if route.endswith('.html'):
+                        if 'vue' in query:
+                            views = query['vue']
+                            if len(views) != 1 or views[0] not in ('scenario', 'roles'):
+                                return self.json(400, {'error': 'Choisir la vue scenario ou roles.'})
+                            view = views[0]
+                        colors = query.get('couleur', ['noir-blanc'])
+                        if len(colors) != 1 or colors[0] not in ('noir-blanc', 'couleur'):
+                            return self.json(400, {'error': 'Choisir l’impression en noir et blanc ou en couleur.'})
+                        monochrome = colors[0] == 'noir-blanc'
                     try:
                         mission, plan = env.mission_compilation.inputs(mission_id)
-                        compiled = env.kamel.project(mission, plan)
+                        compiled = env.kamel.project(mission, plan, view=view, monochrome=monochrome)
                     except KeyError:
                         return self.json(404, {'error': 'Mission de 3e année indisponible.'})
                     except ValueError as exc:
@@ -704,7 +717,7 @@ def create_handler(env: Environment, teacher: bool = False):
                     if route.endswith('.json'):
                         return self.json(200, compiled['manifest'])
                     html = compiled['html']
-                    if env.materiel:
+                    if view == 'cards' and env.materiel:
                         from materiel_impression_3e import ajouter_annexe
 
                         try:

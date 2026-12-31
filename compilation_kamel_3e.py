@@ -1,4 +1,4 @@
-"""Rend les cartes Kamel de revue à partir d'une préparation de 3e année."""
+"""Rend les documents Kamel de revue à partir d'une préparation de 3e année."""
 from __future__ import annotations
 
 from importlib.util import module_from_spec, spec_from_file_location
@@ -55,7 +55,9 @@ class KamelProjection:
             raise ValueError('Moteur de rendu Kamel indisponible.')
         self.render_cards = _owner_module('ekole_kamel_print_3e', renderer).render
 
-    def project(self, mission, plan):
+    def project(self, mission, plan, *, view='cards', monochrome: bool = True):
+        if view not in ('cards', 'scenario', 'roles'):
+            raise ValueError('Vue d’impression Kamel inconnue.')
         if mission.get('year_suggestion') != 3:
             raise ValueError('Mission hors du parcours de 3e année.')
         version = plan.get('version_plan')
@@ -98,8 +100,12 @@ class KamelProjection:
             'distribution': cards['distribution'],
             'cartes': mapping,
         }
-        html = self.render_cards(cards, monochrome=True)
-        # La règle Lettre remplace le format A4 à l'impression au Québec.
-        print_style = '<style>.instruction{white-space:pre-line}@page{size:letter}</style>'
-        html = html.replace('</head>', print_style + '</head>', 1)
+        if view == 'cards':
+            html = self.render_cards(cards, monochrome=monochrome)
+            # La règle Lettre remplace le format A4 à l'impression au Québec.
+            print_style = '<style>.instruction{white-space:pre-line}@page{size:letter}</style>'
+            html = html.replace('</head>', print_style + '</head>', 1)
+        else:
+            html = self.render_cards(cards, monochrome=monochrome, view=view,
+                                     situation=scope.get('mise_en_situation'), roles=plan['roles'])
         return {'cards': cards, 'manifest': manifest, 'html': html}

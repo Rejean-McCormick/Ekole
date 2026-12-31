@@ -40,6 +40,7 @@ window.EkoleAkorEnseignant = async (root, {make, button, json, request, pack, cf
  status.setAttribute('role', 'status');
  status.hidden = true;
  const result = make(root, 'section');
+  let printColor = 'noir-blanc';
 
  function paperStatus(paper) {
   return paper.statut === 'pour_revue'
@@ -98,7 +99,7 @@ window.EkoleAkorEnseignant = async (root, {make, button, json, request, pack, cf
 
  function showCompilation(compilation) {
   const channel = make(result, 'section', 'b3-child-card akor-compilation');
-  make(channel, 'h4', '', 'Aperçu élève et planche imprimable');
+   make(channel, 'h4', '', 'Aperçu élève et documents imprimables');
   const actions = make(channel, 'div', 'akor-compilation-actions');
   const id = compilation.mission.id;
   const paper = compilation.canaux.kamel;
@@ -112,10 +113,33 @@ window.EkoleAkorEnseignant = async (root, {make, button, json, request, pack, cf
    make(channel, 'p', 'b3-note', compilation.canaux.akor.motif || 'Aperçu élève indisponible.');
   }
   if (paper.statut === 'pour_revue') {
-   const query = '?' + new URLSearchParams({mission:id});
-   make(actions, 'a', '', 'Ouvrir les cartes à imprimer avec Kamel').href = base + 'cartes.html' + query;
+    const colorId = 'akor-print-color';
+    const field = make(actions, 'div');
+    make(field, 'label', '', 'Mode d’impression ').htmlFor = colorId;
+    const color = make(field, 'select');
+    color.id = colorId;
+    make(color, 'option', '', 'Noir et blanc').value = 'noir-blanc';
+    make(color, 'option', '', 'Couleur').value = 'couleur';
+    color.value = printColor;
+    const printLinks = [
+     [null, 'Ouvrir les cartes à imprimer avec Kamel'],
+     ['scenario', 'Imprimer la fiche scénario'],
+     ['roles', 'Imprimer les fiches de rôle'],
+    ].map(([view, label]) => [view, make(actions, 'a', '', label)]);
+    const setPrintLinks = () => {
+     for (const [view, link] of printLinks) {
+      const query = new URLSearchParams({mission: id, couleur: color.value});
+      if (view) query.set('vue', view);
+      link.href = base + 'cartes.html?' + query;
+     }
+    };
+    color.addEventListener('change', () => {
+     printColor = color.value;
+     setPrintLinks();
+    });
+    setPrintLinks();
    const manifest = make(actions, 'a', '', 'Télécharger la correspondance des cartes (JSON)');
-   manifest.href = base + 'cartes-manifeste.json' + query;
+    manifest.href = base + 'cartes-manifeste.json?' + new URLSearchParams({mission: id});
    manifest.download = id + '-cartes-sources.json';
    make(channel, 'p', '', paperStatus(paper) + ' au format Lettre.');
   } else {
