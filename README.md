@@ -6,6 +6,8 @@
 
 Ce dépôt est le moteur neutre et commun aux deux contenus `ekole-quebec` et `ecole-pastorale`. Il comprend portail, espace apprenant, éditeur textuel local, API JSON et code historique isolé sous `legacy/`. L'ensemble est prévu pour Python 3.10+ sans dépendances tierces.
 
+[Catalogue d’Ekole Québec](https://ekole-quebec.uckk.org/) · [Catalogue d’Ekole Pastorale](https://ekole-pastorale.uckk.org/)
+
 - [Comprendre l’écosystème Ékole](docs/ECOSYSTEME.md) · Packs, outils associés, parcours d’usage et documentation des dépôts.
 - [Démarrer Ékole](docs/DEMARRAGE.md) · Choisir un pack, vérifier son installation et ouvrir le portail.
 - [Consulter la documentation](docs/README.md) · Guides auteur, navigation assistée, architecture collaborative et intégrations.
