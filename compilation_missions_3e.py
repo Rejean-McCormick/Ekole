@@ -74,6 +74,35 @@ class MissionCompilation:
         self.activities = self._load_activities()
         self.designs = self._load_designs()
         self.plans = {mid: self._compile(mid) for mid in self.missions}
+        self.pistes = self._learning_paths()
+
+    def _learning_paths(self):
+        """Adaptations proposées. Les séances ne changent pas le contrat Kristal ni les cartes."""
+        name = 'integrations/passerelles-missions.json'
+        if not (self.content / name).is_file():
+            return {}
+        links, _ = _document(self.content, name)
+        guide, _ = _document(self.content, 'integrations/spek-eleve.json')
+        sessions = {(cid, session['id']): session for cid, rows in guide['seances'].items() for session in rows}
+        result = {}
+        for mid, items in links.items():
+            if mid not in self.plans or not isinstance(items, dict):
+                raise ValueError('Mission absente du plan annuel : ' + mid)
+            valid = {step['id'] for step in self.plans[mid]['etapes']}
+            for sid, entry in items.items():
+                if sid not in valid or not isinstance(entry, dict) or set(entry) != {'cours', 'seance', 'consigne', 'critere'}:
+                    raise ValueError('Passerelle invalide : ' + mid + '/' + sid)
+                if not all(isinstance(v, str) and v.strip() for v in entry.values()):
+                    raise ValueError('Passerelle incomplète : ' + mid + '/' + sid)
+                cid, session_id = entry['cours'], entry['seance']
+                session = sessions.get((cid, session_id))
+                if session is None or cid not in self.akor.courses:
+                    raise ValueError('Séance inconnue : ' + cid + '/' + session_id)
+                url = '/eleve/?' + urlencode({'cours': cid, 'retour': 'annee-3', 'vue': 'seances',
+                                              'seance': session_id, 'mission': mid, 'etape': sid})
+                result[(mid, sid)] = {**entry, 'titre': session['titre'], 'semaine': session['semaine'],
+                                      'objectif': session['objectif'], 'url': url}
+        return result
 
     def _load_activities(self):
         if self.sources.is_dir():
@@ -265,6 +294,10 @@ class MissionCompilation:
     def prepare(self, mission_id, course_id=None):
         existing = self.akor.prepare(mission_id, course_id)
         plan = deepcopy(self.plans[mission_id])
+        for step in plan['etapes']:
+            piste = self.pistes.get((mission_id, step['id']))
+            if piste:
+                step['piste'] = deepcopy(piste)
         return {**existing, 'etapes': plan['etapes'], 'compilation': plan}
 
     def report(self):
@@ -287,6 +320,10 @@ class MissionCompilation:
         plan = self.plans[mission_id]
         steps = [{key: step[key] for key in ('id', 'role', 'consigne', 'precedents', 'pratique', 'activite')}
                  for step in plan['etapes']]
+        for step in steps:
+            piste = self.pistes.get((mission_id, step['id']))
+            if piste:
+                step['piste'] = {k: v for k, v in piste.items() if k != 'critere'}
         return deepcopy({'format': 'ekole.akor-apercu-eleve/1', 'mode': 'fiction_local_only',
                          'mission': plan['mission'], 'roles': plan['roles'],
                          'etapes': steps, 'version_plan': plan['version_plan']})

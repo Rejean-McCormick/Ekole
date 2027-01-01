@@ -1,0 +1,44 @@
+.team-header h1 { font-size: clamp(1.8rem, 4vw, 3rem); }
+.team-header img { max-height: 260px; }
+.class-settings { padding: 1rem; background: #fffdf7; border-radius: 14px; }
+.class-settings select { display: block; width: 100%; min-height: 44px; font: inherit; margin-top: .45rem; }
+.class-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; }
+.class-card {
+  display: flex; flex-direction: column; align-items: stretch; gap: .65rem;
+  padding: 1rem; border-radius: 18px; border: 1px solid #cadace; background: #fffdf7;
+}
+.class-card h3, .class-card p { margin: 0; }
+.class-card small { color: #325e50; font-weight: 650; }
+.class-portrait { height: 108px; object-fit: contain; }
+.class-card a { font-weight: 650; padding: .45rem 0; }
+.class-card button:disabled, .team-submit:disabled { cursor: default; background: #e6ece7; color: #496056; }
+.class-card button { font-size: .92rem; }
+.class-safety { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-block: 1rem; }
+.class-safety label { display: flex; align-items: center; padding: .5rem; gap: .75rem; cursor: pointer; }
+.class-hint { background: #ffedba; border-left: 5px solid #b16a1a; padding: 1rem; border-radius: 10px; }
+.class-progress {display:flex;gap:.6rem;flex-wrap:wrap}
+.class-progress span {font-size:.9rem;padding:.45rem .75rem;background:#fffdf7;border-radius:12px}
+.class-progress .received {background:#dceedd;font-weight:700;color:#174e38}
+.class-feedback {background:#fff1ca;padding:1rem;border-radius:12px;margin:1rem 0}
+.class-feedback p {margin:.35rem 0;overflow-wrap:anywhere}
+.class-review {display:grid;gap:.55rem}
+.class-review textarea {width:100%;font:inherit;display:block;padding:.65rem;border:1px solid #809f90;border-radius:.55rem}
+.class-criterion {font-size:.93rem;line-height:1.45;color:#204639}
+.class-card p {overflow-wrap:anywhere}
+.team-desk > .team-result { margin-bottom: .8rem; }
+.team-desk .team-role { align-items: center; }
+.team-form { margin-block: 1rem; }
+.team-form .team-actions button[aria-pressed=true] { background: #dceedd; }
+.team-form .team-stage { grid-column: 1 / -1; }
+.team-form .team-caption p { margin-top: .6rem; }
+.team-form .team-submit { padding-inline: 1.25rem; }
+.team-form .team-option { overflow-wrap: anywhere; }
+.team-form .team-option span { min-width: 0; }
+#status:not(:empty) { margin-bottom: 1rem; padding: .8rem; background: #fff1ca; border-radius: 12px; }
+@media(max-width: 740px) {
+  .class-grid,.class-safety { grid-template-columns: 1fr; }
+  .class-portrait { width: 80px; }
+  .team-role .class-portrait { width: 64px; }
+  .team-header img { height: 160px; }
+  .team-bar { font-size: .9rem; }
+}

@@ -112,8 +112,20 @@ footer{border-top-color:var(--brand-line);color:var(--brand-muted)}
 .activity-form label { display: grid; gap: .35rem; }
 .activity-form :is(input, textarea) { font: inherit; padding: .5rem; max-width: 32rem; }
 .activity-form button { justify-self: start; }
-.invitation-groups { display: flex; flex-wrap: wrap; gap: 1.5rem; }
-.invitation-groups li { padding: .35rem .65rem; border: 1px solid currentColor; border-radius: .25rem; }
+.invitation-groups { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; }
+.invitation-groups li {
+  display: grid; place-items: center; min-width: 4.5rem; min-height: 3.5rem;
+  padding: .5rem .9rem; border: 2px solid var(--brand); border-radius: .6rem;
+  color: var(--brand-dark); background: white; font-size: 1.25rem; word-spacing: .35rem;
+}
+.invitation-count {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem;
+  padding: .8rem 1rem; margin-block: 1rem; border-radius: .75rem;
+  background: var(--brand-soft-2); color: var(--brand-dark); font-weight: 700;
+}
+.invitation-count.complete { background: var(--brand-soft); }
+.invitation-count.complete > .ekole-icon { width: 1.5rem; height: 1.5rem; }
+.invitation-count .invitation-summary { flex-basis: 100%; margin: 0; font-weight: 400; }
 .activity-options { border: 1px solid currentColor; margin: 0; padding: .6rem 1rem; }
 .activity-options label { display: flex; gap: .5rem; align-items: baseline; margin-block: .4rem; }
 

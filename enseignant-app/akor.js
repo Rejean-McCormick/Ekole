@@ -186,6 +186,19 @@ window.EkoleAkorEnseignant = async (root, {make, button, json, request, pack, cf
    make(card, 'h5', '', 'Étape ' + steps.get(step.id) + ' · ' + draft.roles[step.role]);
    make(card, 'p', '', step.consigne);
    if (step.precedents.length) make(card, 'p', '', 'À réaliser après · ' + step.precedents.map(id => 'Étape ' + steps.get(id)).join(', '));
+   if (step.piste) {
+    const p = step.piste;
+    const task = make(card, 'section', 'b3-child-card');
+    make(task, 'h5', '', 'Séance proposée · Semaine ' + p.semaine + ' · ' + p.titre);
+    make(task, 'p', '', p.consigne);
+    make(task, 'p', '', 'À observer · ' + p.critere);
+    const link = make(task, 'a', '', 'Voir la séance de l’élève');
+    const url = new URL(p.url, location.href);
+    url.port = String(cfg.port_public);
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+   }
    for (const linked of step.cours) {
     make(card, 'p', '', linked.titre ? 'Cours référencé · ' + linked.titre : 'Référence du scénario hors du paquet · ' + linked.id);
    }

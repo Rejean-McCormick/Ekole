@@ -15,18 +15,30 @@ function showInvitationGroups(section, view) {
  const controls = add(section, 'div', 'step-controls');
  const more = add(controls, 'button', 'button-link', view.labels.add_sheet);
  const less = add(controls, 'button', 'button-link', view.labels.undo_sheet);
+ window.EkoleIcons?.prepend(more, 'document');
+ window.EkoleIcons?.prepend(less, 'retry');
  more.type = less.type = 'button';
  const groups = add(section, 'ol', 'invitation-groups');
- const count = add(section, 'p', 'hint');
+ const count = add(section, 'div', 'invitation-count');
  count.setAttribute('role', 'status');
+ const label = add(count, 'span');
+ const isMila = view.id === 'invitations-mila' && view.revision === 2 && invitations === 6 && perSheet === 2;
+ const summary = isMila ? add(count, 'p', 'invitation-summary', view.locale === 'en'
+  ? 'Mila needs 3 sheets. She has 2 and needs 1 more.'
+  : 'Il faut 3 feuilles. Mila en a 2. Il lui en manque 1.') : null;
  function renderGroups() {
   groups.replaceChildren();
   for (let i = 0; i < sheets; i++) {
    const size = Math.min(perSheet, invitations - i * perSheet);
-   add(groups, 'li', '', '● '.repeat(size).trim()).setAttribute('aria-label', String(size));
+   const sheet = add(groups, 'li', '', '● '.repeat(size).trim());
+   sheet.setAttribute('aria-label', size + (size === 1 ? ' invitation' : ' invitations'));
   }
   const placed = Math.min(invitations, sheets * perSheet);
-  count.textContent = view.labels.placement.replace('{placed}', placed).replace('{total}', invitations);
+  label.textContent = view.labels.placement.replace('{placed}', placed).replace('{total}', invitations);
+  count.classList.toggle('complete', placed === invitations);
+  if (summary) summary.hidden = placed !== invitations;
+  count.querySelector('.ekole-icon')?.remove();
+  if (placed === invitations) window.EkoleIcons?.prepend(count, 'check');
   more.disabled = placed === invitations;
   less.disabled = sheets === 0;
  }
@@ -46,6 +58,14 @@ async function renderLocalActivity(root, course, retour) {
  const request = (action, body) => requestActivity(id, action, body);
  const section = add(root, 'section', 'lesson-panel');
  section.lang = locale;
+ const mission = current().get('mission');
+ const step = current().get('etape');
+ const fromMission = selected.seance && /^[a-z0-9-]+$/.test(mission||'') && /^[a-z0-9-]+$/.test(step||'');
+ const context = fromMission ? {mission, etape:step, ...(current().get('equipe')==='1'?{equipe:'1'}:{})} : {};
+ if(fromMission){
+  const back=add(section,'a','button-link','Retour à ma mission');
+  back.href='/mission-apercu/?'+new URLSearchParams(context);
+ }
  let view;
  try {
   view = await fetchJson('/api/activite-locale.json?' + new URLSearchParams({locale, id}));
@@ -55,10 +75,10 @@ async function renderLocalActivity(root, course, retour) {
  }
  const link = (host, label, nextMode, nextLocale, activityId = id) =>
   a(host, label, ctxLink(course.id, retour, {vue: 'activite', mode: nextMode, langue: nextLocale,
-                                           activite: activityId}), 'button-link');
+                                           activite: activityId, ...context}), 'button-link');
  if (selected.seance) {
   a(section, locale === 'en' ? '← Back to the session' : '← Retour à la séance',
-    ctxLink(course.id, retour, {vue: 'seances', seance: selected.seance}), 'back-link');
+    ctxLink(course.id, retour, {vue: 'seances', seance: selected.seance, ...context}), 'back-link');
  } else if (options.length > 1) {
   const chooser = add(section, 'nav', 'step-controls');
   chooser.setAttribute('aria-label', locale === 'en' ? 'Activities' : 'Activités');
@@ -70,6 +90,8 @@ async function renderLocalActivity(root, course, retour) {
  const nav = add(section, 'nav', 'step-controls');
  const practice = link(nav, view.labels.pratique, 'pratique', locale);
  const bilan = link(nav, view.labels.bilan, 'bilan', locale);
+ nav.setAttribute('aria-label', locale === 'en' ? 'Activity mode' : 'Mode de l’activité');
+ (mode === 'bilan' ? bilan : practice).setAttribute('aria-current', 'page');
  window.EkoleIcons?.prepend(practice, 'pencil');
  window.EkoleIcons?.prepend(bilan, 'document');
  if (!selected.seance) {
@@ -95,6 +117,7 @@ async function renderLocalActivity(root, course, retour) {
  const actions = add(section, 'div');
  const result = add(section, 'div');
  result.setAttribute('aria-live', 'polite');
+ result.tabIndex = -1;
  const start = add(actions, 'button', 'button-link primary', view.labels[mode]);
  start.type = 'button';
  const storageKey = ['ekole-local-activity', view.id, view.revision, locale, mode].join(':');
@@ -145,18 +168,20 @@ async function renderLocalActivity(root, course, retour) {
    submit.type = 'submit';
    form.onsubmit = async event => {
     event.preventDefault();
-    if (fields.some(field => !field.valid())) return;
-    submit.disabled = true;
+    if (submit.getAttribute('aria-disabled') === 'true' || fields.some(field => !field.valid())) return;
+    submit.setAttribute('aria-disabled', 'true');
     const attempt = {format: 'inkui.attempt/1.0', exam_id: exam.exam_id, exam_digest: exam.exam_digest,
                      answers: Object.fromEntries(fields.map(field => [field.id, field.value()]))};
     try {
      const outcome = await request('submit', {attempt_id, attempt});
      try { sessionStorage.setItem(storageKey, attempt_id); } catch (_) {}
+     const returnFocus = form.contains(document.activeElement);
      form.remove();
      display(outcome, attempt_id);
+     if (returnFocus) result.focus();
     } catch (error) {
      fail(error);
-     submit.disabled = false;
+     submit.removeAttribute('aria-disabled');
     }
    };
    fields[0]?.focus();
@@ -222,6 +247,7 @@ function renderReviewedBank(root, course, canStart) {
  start.hidden = !canStart;
  const result = add(section, 'div');
  result.setAttribute('aria-live', 'polite');
+ result.tabIndex = -1;
  const key = 'ekole-reviewed-bank:' + course.id;
  function show(outcome, token) {
   result.replaceChildren();
@@ -261,16 +287,18 @@ function renderReviewedBank(root, course, canStart) {
    submit.type = 'submit';
    form.onsubmit = async event => {
     event.preventDefault();
-    if (fields.some(field => !field.valid())) return;
-    submit.disabled = true;
+    if (submit.getAttribute('aria-disabled') === 'true' || fields.some(field => !field.valid())) return;
+    submit.setAttribute('aria-disabled', 'true');
     try {
      const attempt = {format:'inkui.attempt/1.0', exam_id:exam.exam_id, exam_digest:exam.exam_digest,
                       answers:Object.fromEntries(fields.map(field => [field.id, field.value()]))};
      const outcome = await requestActivity('', 'submit', {attempt_id:token, attempt});
      try { sessionStorage.setItem(key, token); } catch (_) {}
+     const returnFocus = form.contains(document.activeElement);
      form.remove();
      show(outcome, token);
-    } catch (error) { result.textContent = error.message; submit.disabled = false; }
+     if (returnFocus) result.focus();
+    } catch (error) { result.textContent = error.message; submit.removeAttribute('aria-disabled'); }
    };
    fields[0]?.focus();
   } catch (error) { result.textContent = error.message; }

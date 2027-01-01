@@ -264,8 +264,11 @@ def education_destination(value: str | None = None) -> str:
 
 def create_handler(env: Environment, teacher: bool = False):
     directory = ENGINE / ('enseignant-app' if teacher else 'site')
-    shared_icons = {'/facet/ekole-icons.svg': 'image/svg+xml',
-                    '/facet/ekole-icons.js': 'text/javascript; charset=utf-8'}
+    shared_assets = {'/facet/ekole-icons.svg': 'image/svg+xml',
+                     '/facet/ekole-icons.js': 'text/javascript; charset=utf-8',
+                     '/facet/koa-accessibility.mjs': 'text/javascript; charset=utf-8',
+                     '/facet/ekole-accessibility.mjs': 'text/javascript; charset=utf-8',
+                     '/facet/notions.js': 'text/javascript; charset=utf-8'}
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -401,12 +404,12 @@ def create_handler(env: Environment, teacher: bool = False):
                 return self.respond(401, b'Espace local protege. Relancer le lanceur et utiliser son lien de session.')
             if env.materiel and route.startswith('/api/materiel/'):
                 return self.get_materiel(route, urllib.parse.parse_qs(u.query), editorial)
-            if teacher and route in shared_icons:
+            if teacher and route in shared_assets:
                 try:
                     body = (ENGINE / 'site' / route.lstrip('/')).read_bytes()
                 except OSError:
                     return self.respond(404)
-                return self.respond(200, body, shared_icons[route])
+                return self.respond(200, body, shared_assets[route])
             if route == '/education-session':
                 try:
                     destination = education_destination()

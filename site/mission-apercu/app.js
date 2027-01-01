@@ -101,6 +101,12 @@
   }
   get('feedback').textContent = 'Explore les rôles et les consignes dans cette démonstration locale.';
   get('role-label').textContent = roles[step.role] || step.role;
+  const portrait = document.createElement('img');
+  portrait.className = 'step-portrait';
+  portrait.src = '/api/personnages/image/libre-' + encodeURIComponent(step.role) + '-neutre';
+  portrait.alt = '';
+  portrait.addEventListener('error', () => portrait.remove(), {once:true});
+  get('role-label').parentElement.prepend(portrait);
   get('step-title').textContent = `Étape ${index + 1} sur ${etapes.length}`;
   get('instruction').textContent = step.consigne;
 
@@ -117,10 +123,26 @@
   picker.addEventListener('change', () => location.assign(stepUrl(picker.value)));
   for (const predecessor of step.precedents) {
    const number = stepNumbers.get(predecessor);
-   if (number) listItem(get('dependency-list'), 'Étape ' + number, stepUrl(predecessor));
+   if (number) {
+    const role = etapes[number - 1].role;
+    listItem(get('dependency-list'), 'Étape ' + number + ' · ' + (roles[role] || role), stepUrl(predecessor));
+   }
   }
   get('dependencies').hidden = !get('dependency-list').childElementCount;
   showMaterials(preview, step);
+  if (step.piste) {
+   const card = document.createElement('section');
+   card.className = 'mission-practice';
+   const prompt = document.createElement('h3');
+   prompt.textContent = 'À transmettre à la troupe';
+   const action = document.createElement('p');
+   action.textContent = step.piste.consigne;
+   const link = document.createElement('a');
+   link.href = step.piste.url;
+   link.textContent = 'Semaine ' + step.piste.semaine + ' · ' + step.piste.titre;
+   card.append(prompt, action, link);
+   get('instruction').after(card);
+  }
   showExercise(step);
   stepLink('Étape précédente', etapes[index - 1]);
   stepLink('Étape suivante', etapes[index + 1]);
@@ -139,7 +161,11 @@
    const preview = await response.json();
    if (preview.format !== 'ekole.akor-apercu-eleve/1' || preview.mode !== 'fiction_local_only' ||
        preview.mission?.id !== missionId || !preview.etapes?.length) throw Error('Aperçu incompatible');
-   show(preview);
+   if (page.searchParams.get('equipe') === '1' && missionId === 'spectacle-des-histoires') {
+    await window.EkoleEquipe.open(preview);
+   } else {
+    show(preview);
+   }
   } catch {
    get('feedback').textContent = 'L’aperçu de cette mission est indisponible. Reviens à la liste des missions.';
   }

@@ -4,6 +4,8 @@
 
 # Ékole — moteur pédagogique local
 
+Appuyez deux fois sur Tab puis sur Entrée pour ouvrir **Explorer la page**. Le [guide de navigation au clavier](docs/DEMARRAGE.md#navigation-au-clavier) couvre les espaces élève et enseignant, le portail et les missions.
+
 Ce dépôt est le moteur neutre et commun aux deux contenus `ekole-quebec` et `ecole-pastorale`. Il comprend portail, espace apprenant, éditeur textuel local, API JSON et code historique isolé sous `legacy/`. L'ensemble est prévu pour Python 3.10+ sans dépendances tierces.
 
 [Catalogue d’Ekole Québec](https://ekole-quebec.uckk.org/) · [Catalogue d’Ekole Pastorale](https://ekole-pastorale.uckk.org/)

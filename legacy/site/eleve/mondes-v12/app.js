@@ -7,7 +7,21 @@ const button=(p,label,fn,cl='btn')=>{const b=put(p,'button',label,cl);b.type='bu
 const box=(p,title)=>{const c=put(p,'section',undefined,'card');put(c,'h2',title);return c;};
 let catalog=[],spec=null,state=null,trials=0,shown=0,server=false;
 const link=(p,txt,href)=>{const a=put(p,'a',txt,'btn');a.href=href;return a;};
-function visual(p,s){const fig=put(p,'figure');put(fig,'strong','Illustration à venir');const description=put(fig,'p',s.image_alt||s.alt_visuel||s.description_visuelle||'Illustration associée à « '+s.title+' ».');if(s.image_url){const image=put(fig,'img');image.alt=s.image_alt||'Illustration de la situation';image.hidden=true;image.onload=()=>{image.hidden=false;description.hidden=true;};image.onerror=()=>{image.hidden=true;description.hidden=false;};image.src=s.image_url;}}
+const illustrations = new Map([
+ ['division-partage-14-3', ['partage','Deux élèves répartissent des jetons de bois dans des boîtes.']],
+ ['division-groupement-12-4', ['groupement','Deux élèves regroupent des jetons colorés sur un tapis.']],
+ ['fractions-2-5-multisupport', ['bandes','Deux élèves alignent des bandes de papier coloré.']],
+ ['fractions-3-4-multisupport', ['formes','Deux élèves assemblent des formes en papier.']]
+]);
+function visual(p,s,thumbnail=false){
+ const art=illustrations.get(s.id);
+ const url=s.image_url || (art && '/media/'+art[0]+'.webp');
+ if(!url)return;
+ const image=put(p,'img',undefined,thumbnail?'world-thumbnail':'world-art');
+ image.alt=thumbnail?'':s.image_url?(s.image_alt||s.alt_visuel||''):art[1];
+ image.onerror=()=>image.remove();
+ image.src=url;
+}
 function section(p,heading,info){const x=put(p,'div',undefined,'stage');put(x,'h3',heading);if(info)put(x,'p',info);return x;}
 function renderInteraction(p){const s=spec,pr=s.parameters;
  if(s.type==='representations')for(const [key,label] of [['surface','La surface'],['bande','La bande'],['collection','Les groupes d’objets']]){const f=section(p,label,'Choisis les parts du tout.');const cells=put(f,'div',undefined,'unit-grid');for(let i=0;i<pr.parts;i++){const symbol=key==='collection'?('●'.repeat(pr.group_size)):key==='bande'?'▰':'■';const b=button(cells,symbol,()=>change({action:'toggle',part:key,index:i}),'unit');b.setAttribute('aria-pressed',String(state[key].includes(i)));b.setAttribute('aria-label',`${label} : partie ${i+1} sur ${pr.parts}${state[key].includes(i)?' choisie':''}`);}}
@@ -22,7 +36,7 @@ function renderInteraction(p){const s=spec,pr=s.parameters;
  if(s.type==='preuves'){const f=section(p,'Observation ou interprétation ?','Une observation est un constat. Une interprétation propose une explication.');for(const row of pr.statements){const r=put(f,'div',undefined,'row-item');put(r,'strong',row.text);for(const [kind,text] of [['observation','J’observe'],['interpretation','Je suppose']]){const b=button(r,text,()=>change({action:'classify',id:row.id,kind}));b.setAttribute('aria-pressed',String(state.classifications[row.id]===kind));}}}
  if(s.type==='expression'){const f=section(p,'Prépare ta scène','Sélectionne les moyens que tu vas utiliser. Tu les présenteras devant une personne.');for(const g of pr.gestures){const b=button(f,g,()=>change({action:'toggle',gesture:g}),'choice');b.setAttribute('aria-pressed',String(state.selected.includes(g)));}put(f,'p','Aucun score automatique : une personne observe l’expression, l’intention et les deux moyens employés.','teacher');}
 }
-function render(){root.replaceChildren();link(root,'← Tous les micro-mondes','./');put(root,'p','Entraînement · Pas de note scolaire','eyebrow');put(root,'h1',spec.title);put(root,'p',spec.instruction);visual(root,spec);const area=box(root,'À toi de manipuler');renderInteraction(area);const c=put(root,'div',undefined,'actions');button(c,'Vérifier mon essai',verify,'btn primary');button(c,'Un indice',()=>showHint());button(c,'Recommencer',()=>{state=E.initial(spec,server);trials=0;shown=0;render();});put(root,'p','Chaque réussite vérifie seulement cette construction. Explique tes choix à une personne pour montrer ce que tu comprends.','muted');}
+function render(){root.replaceChildren();link(root,'← Tous les micro-mondes','./');const hero=put(root,'div',undefined,'world-hero');const text=put(hero,'div');put(text,'p','Entraînement · Pas de note scolaire','eyebrow');put(text,'h1',spec.title);put(text,'p',spec.instruction);visual(hero,spec);const area=box(root,'À toi de manipuler');renderInteraction(area);const c=put(root,'div',undefined,'actions');button(c,'Vérifier mon essai',verify,'btn primary');button(c,'Un indice',()=>showHint());button(c,'Recommencer',()=>{state=E.initial(spec,server);trials=0;shown=0;render();});put(root,'p','Chaque réussite vérifie seulement cette construction. Explique tes choix à une personne pour montrer ce que tu comprends.','muted');}
 async function verify(){
  const controls=[...root.querySelectorAll('button')].filter(node=>!node.disabled);
  for(const node of controls)node.disabled=true;
@@ -57,5 +71,5 @@ function showFeedback(result){
  put(s,'p','Résultat formatif, jamais une preuve de maîtrise.');s.scrollIntoView({block:'nearest',behavior:'auto'});
 }
 async function start(){try{const r=await fetch('data/catalogue.json',{cache:'no-store'});if(!r.ok)throw Error('Catalogue indisponible');const data=await r.json();catalog=data.items;server=data.verification==='server';
-if(server){const links=document.querySelectorAll('header a');links[1].href='/eleve/?page=cours';links[1].textContent='Bibliothèque';}const query=new URLSearchParams(location.search);const id=query.get('id');const course=query.get('cours');if(id){spec=catalog.find(x=>x.id===id);if(!spec)throw Error('Micro-monde inconnu');E.validateSpec(spec,server);state=E.initial(spec,server);render();}else{root.replaceChildren();put(root,'p','Des mondes pour essayer','eyebrow');put(root,'h1','Mes petits mondes');put(root,'p','Choisis une activité et construis une réponse avec les objets proposés. Les exercices ne donnent aucune note scolaire.');const list=put(root,'div',undefined,'catalogue');for(const item of catalog.filter(x=>!course||x.kristal_id===course)){const a=link(list,item.title,'?id='+encodeURIComponent(item.id));put(a,'p',item.instruction,'muted');}put(root,'p','Les activités sont des prototypes pédagogiques à faire réviser avec des enseignants.','muted');}}catch(e){root.replaceChildren();put(root,'h1','Activité indisponible');put(root,'p',e.message);}}start();
+if(server){const links=document.querySelectorAll('header a');links[1].href='/eleve/?page=cours';links[1].textContent='Bibliothèque';}const query=new URLSearchParams(location.search);const id=query.get('id');const course=query.get('cours');if(id){spec=catalog.find(x=>x.id===id);if(!spec)throw Error('Micro-monde inconnu');E.validateSpec(spec,server);state=E.initial(spec,server);render();}else{root.replaceChildren();put(root,'p','Des mondes pour essayer','eyebrow');put(root,'h1','Mes petits mondes');put(root,'p','Choisis une activité et construis une réponse avec les objets proposés. Les exercices ne donnent aucune note scolaire.');const list=put(root,'div',undefined,'catalogue');for(const item of catalog.filter(x=>!course||x.kristal_id===course)){const a=link(list,item.title,'?id='+encodeURIComponent(item.id));visual(a,item,true);put(a,'p',item.instruction,'muted');}put(root,'p','Les activités sont des prototypes pédagogiques à faire réviser avec des enseignants.','muted');}}catch(e){root.replaceChildren();put(root,'h1','Activité indisponible');put(root,'p',e.message);}}start();
 })();

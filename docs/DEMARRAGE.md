@@ -36,6 +36,14 @@ Si les deux packs sont présents, indiquez un chemin explicite. `--contenu auto`
 - Kalendar : application familiale autonome du dépôt Ekole-Kalendar, sans compte ni accès aux élèves. Depuis ce dépôt, `npm run check:assets` vérifie le logo original et ses références ; `npm test` teste les fonctions et les calendriers locaux. Si l’asset est absent du snapshot, retrouver l’original plutôt que le remplacer. Conserver l’origine navigateur utilisée pour les réglages privés.
 - Wormhole : le navigateur de démonstration catalogue les deux écoles ; ses références ne garantissent pas un raccord aux services locaux. Ne pas transmettre de ticket enseignant ni de données familiales par une URL de navigation.
 
+## Navigation au clavier
+
+Dans le portail, l’espace élève, l’aperçu des missions et l’atelier enseignant, l’explorateur permet de rejoindre une commande de la page courante. La recherche annonce le nombre de résultats. Après la remise d’un exercice, le focus rejoint le résultat.
+
+Au début de la page, appuyez sur Tab pour atteindre **Aller au contenu principal**, puis sur Tab pour **Explorer la page**. Ouvrez l’explorateur avec Entrée et cherchez un nom ou choisissez une catégorie. Sélectionnez un résultat pour y placer le focus. Une seconde pression sur Entrée active la commande. Échap ferme l’explorateur et ramène au bouton d’ouverture.
+
+**Essai local du 31 décembre 2026.** Les quatre interfaces ont passé les vérifications au clavier. La remise d’un exercice fictif a aussi été vérifiée séparément. Les vérifications ont porté sur l’ouverture, le champ de recherche, le retour du focus et le raccourci vers le contenu principal. Les essais avec un lecteur d’écran et une plage braille restent à faire.
+
 ## Retrouver une fonction
 
 - Pour visiter un exemple élève et enseignant, suivez [la visite de la division](../visite-client/LISEZ-MOI.md).

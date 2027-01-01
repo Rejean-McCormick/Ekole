@@ -142,6 +142,11 @@ window.EkoleParcoursRoles = (() => {
    if (!selected) return;
    const detail = await json(base + '/' + current.id + '/' + selected.id + '.json');
    const mission = add(host, 'section', '', 'mission-play');
+   if (detail.theme === 'jardinage' && detail.role === 'fermier') {
+    const image = add(mission, 'img', '', 'mission-scene');
+    image.src = '/media/semences.webp';
+    image.alt = 'Deux enfants préparent des semis dans le jardin du village.';
+   }
    add(mission, 'h2', detail.title);
    add(mission, 'p', detail.scene);
    add(mission, 'p', detail.objective, 'review-note');

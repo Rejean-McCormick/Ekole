@@ -74,19 +74,21 @@
   }
 
   function initTabs(){const tabs=$('.atelier-tabs');if(!tabs)throw Error('Onglets Enseignant absents de la version de base');
-    const all=[['tabPilotage','pilotage','dashboard'],['tabText','text','pencil'],['tabVisuals','visuals'],['tabStudent','student']];
+    const all=[['tabPilotage','pilotage','dashboard'],['tabText','text','pencil'],
+      ['tabVisuals','visuals','palette'],['tabStudent','student','classroom']];
     for(const [id,value,icon] of all){const b=$('#'+id);if(!b)throw Error('Onglet requis manquant : '+id);addTabIcon(b,icon);b.onclick=()=>{state.section=value;render();};}
     const album=make(tabs,'button','','Album des images');album.id='tabAlbum';album.type='button';album.onclick=()=>{state.section='album';render();};
-    for(const [id,label,visible,icon] of [['univers','Univers de la classe',state.cfg.univers],
-      ['kolor','Portraits Kolor',state.cfg.kolor],
-      ['scenarios','Scénarios Kontexte',state.cfg.banque_scenarios],
+    addTabIcon(album,'document');
+    for(const [id,label,visible,icon] of [['univers','Univers de la classe',state.cfg.univers,'globe'],
+      ['kolor','Portraits Kolor',state.cfg.kolor,'people'],
+      ['scenarios','Scénarios Kontexte',state.cfg.banque_scenarios,'theatre'],
       ['akor','Préparation Akor',state.cfg.revue_akor,'network'],
-      ['materiel','Matériel et lieux',state.cfg.materiel_3e,'document'],
+      ['materiel','Matériel et lieux',state.cfg.materiel_3e,'blocks'],
       ['attempts','Revue Inkuisite',state.cfg.cours_activites_locales?.length,'feedback'],
-      ['coverage','Couverture Québec',state.cfg.banque_scenarios],
-      ['annual','Plan annuel de 3e',state.cfg.plan_annuel,'document'],
-      ['banks','Banques de questions',state.cfg.banques_questions],
-      ['lessons','Leçons structurées',state.cfg.lecons_locales,'document']]){
+      ['coverage','Couverture Québec',state.cfg.banque_scenarios,'check'],
+      ['annual','Plan annuel de 3e',state.cfg.plan_annuel,'route'],
+      ['banks','Banques de questions',state.cfg.banques_questions,'spark'],
+      ['lessons','Leçons structurées',state.cfg.lecons_locales,'book']]){
       if(!visible)continue;
       const control=button(tabs,label,()=>{state.section=id;render();});
       control.id='tab-'+id;
@@ -157,6 +159,25 @@
     for(const [i,week] of plan.semaines.entries()){
       make(select,'option','',week.titre).value=String(i);
     }
+    const byTopic=make(root,'details','b3-expert');
+    make(byTopic,'summary','','Retrouver une séance par notion');
+    const groups=window.EkoleNotions.groupes(plan.seances,state.pack.cours);
+    for(const group of groups){
+      const part=make(byTopic,'details','b3-child-card');
+      make(part,'summary','',group.theme+' · '+group.items.length);
+      for(const {cours,seance} of group.items){
+        const label='Semaine '+seance.semaine+' · '+seance.titre;
+        button(part,label,()=>{
+          select.value=String(seance.semaine-1);
+          show();
+          byTopic.open=false;
+          const target=content.querySelector('[data-seance="'+seance.activite+'"]');
+          target.open=true;
+          target.querySelector('summary').focus();
+          target.scrollIntoView({block:'start'});
+        },'b3-secondary');
+      }
+    }
     const content=make(root,'section','');
     const show=()=>{
       content.replaceChildren();
@@ -172,6 +193,7 @@
         const session=plan.seances[reference.cours].find(item=>item.id===reference.id);
         const course=courseMeta(reference.cours);
         const block=make(content,'details','b3-expert');
+        block.dataset.seance=session.activite;
         make(block,'summary','',course.discipline+' · '+session.titre+' · '+session.duree+' min');
         note(block,session.objectif);note(block,session.repere);
         note(block,'Matériel · '+session.materiel.join(', '));

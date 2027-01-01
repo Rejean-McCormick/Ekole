@@ -267,6 +267,15 @@ body.ekole-facet {
   letter-spacing: -.04em;
 }
 
+@media (min-width: 740px) {
+  .container:has(#tab-annual[aria-current="page"],#tab-scenarios[aria-current="page"],#tab-akor[aria-current="page"]) > h1 {
+    min-height: 110px;
+    padding-block: 1.25rem;
+    padding-right: 200px;
+    background: url('/media/preparation.webp') right center / 165px auto no-repeat;
+  }
+}
+
 #status {
   margin: 8px 0 18px;
   color: var(--brand-muted);

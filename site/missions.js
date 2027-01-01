@@ -24,13 +24,24 @@
   }
   function list(){root.replaceChildren();append(root,'p','eyebrow','À toi de jouer · 3e année');append(root,'h1','page-heading','Les missions d’Ekole');append(root,'p','intro','Choisis une histoire, puis un rôle. Tu vas découvrir de vraies consignes de Kontexte, préparées en aperçu par Kompose.');notice(root);
    const grid=append(root,'div','mission-grid');
-   for(const m of state.list.missions){
+   const missions=state.list.missions.slice();
+   if(state.compilationAkorKamel){
+    const show=missions.findIndex(m=>m.id==='spectacle-des-histoires');
+    if(show>=0)missions.unshift(...missions.splice(show,1));
+   }
+   for(const m of missions){
     const box=append(grid,'article','mission-tile');
-    missionArt(box,m);
+    if(state.compilationAkorKamel&&m.id==='spectacle-des-histoires'){
+     const art=append(box,'img','mission-poster');
+     art.src='/media/spectacle-lanterne.webp';art.alt='Un renard et sa lanterne sur la scène du village';
+    }else missionArt(box,m);
     tag(box,m.nombre_etapes+' étapes');
     append(box,'h2','',m.titre);
     append(box,'p','',m.histoire);
     append(box,'p','mission-muted',m.roles.map(r=>roleName(r.id,r.name)).join(' · '));
+    if(state.compilationAkorKamel&&m.id==='spectacle-des-histoires'){
+     link(box,'Rejoindre la troupe','/mission-apercu/?mission=spectacle-des-histoires&equipe=1').classList.add('mission-primary');
+    }
     btn(box,'Découvrir cette mission',()=>chooseMission(m.id),'mission-btn mission-primary');
     if(state.compilationAkorKamel)link(box,'Voir les étapes avec Akor','/mission-apercu/?'+new URLSearchParams({mission:m.id}));
    }
